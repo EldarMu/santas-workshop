@@ -1,0 +1,102 @@
+{
+  "key": "barnaby",
+  "name": "Barnaby",
+  "cadence_mult": 0.88,
+  "layers": 15,
+  "boneCount": 48,
+  "totalFrames": 264,
+  "baseShades": [
+    "#ede3cf",
+    "#efc39f",
+    "#9d3b37",
+    "#2a6050",
+    "#8a5a36",
+    "#472d1f"
+  ],
+  "outfitPool": [
+    {
+      "tunic_color": "#2a6050",
+      "tunic_accent": "#1e473b",
+      "apron_color": "#8a5a36",
+      "hat_color": "#9d3b37",
+      "pants_color": "#49392e",
+      "boot_color": "#472d1f"
+    },
+    {
+      "tunic_color": "#2f4e63",
+      "tunic_accent": "#223a4b",
+      "apron_color": "#7d4a2a",
+      "hat_color": "#b56b2e",
+      "pants_color": "#3e352d",
+      "boot_color": "#3d261a"
+    },
+    {
+      "tunic_color": "#6e3235",
+      "tunic_accent": "#502225",
+      "apron_color": "#6e4a2f",
+      "hat_color": "#2d5d49",
+      "pants_color": "#3f362f",
+      "boot_color": "#472d1f"
+    }
+  ],
+  "lods": [
+    {
+      "vertexCount": 19182,
+      "vertexOffset": 0,
+      "vertexByteLength": 920736,
+      "indexCount": 95724,
+      "indexOffset": 920736,
+      "indexByteLength": 382896
+    },
+    {
+      "vertexCount": 4700,
+      "vertexOffset": 1303632,
+      "vertexByteLength": 225600,
+      "indexCount": 26862,
+      "indexOffset": 1529232,
+      "indexByteLength": 107448
+    },
+    {
+      "vertexCount": 1651,
+      "vertexOffset": 1636680,
+      "vertexByteLength": 79248,
+      "indexCount": 8910,
+      "indexOffset": 1715928,
+      "indexByteLength": 35640
+    }
+  ],
+  "clips": {
+    "walk": {
+      "start": 0,
+      "count": 48
+    },
+    "tow": {
+      "start": 48,
+      "count": 48
+    },
+    "carry": {
+      "start": 96,
+      "count": 32
+    },
+    "idle": {
+      "start": 128,
+      "count": 32
+    },
+    "worried": {
+      "start": 160,
+      "count": 24
+    },
+    "tapping": {
+      "start": 184,
+      "count": 32
+    },
+    "writing": {
+      "start": 216,
+      "count": 24
+    },
+    "work": {
+      "start": 240,
+      "count": 24
+    }
+  }
+}

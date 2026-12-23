@@ -1,0 +1,108 @@
+{
+  "key": "pip",
+  "name": "Pip",
+  "cadence_mult": 1.12,
+  "layers": 14,
+  "boneCount": 48,
+  "totalFrames": 264,
+  "baseShades": [
+    "#734529",
+    "#f3cab0",
+    "#296756",
+    "#b3443c",
+    "#f2e4c4",
+    "#264f42"
+  ],
+  "outfitPool": [
+    {
+      "tunic_color": "#b3443c",
+      "tunic_accent": "#8c2e28",
+      "pants_color": "#2a6856",
+      "pants_stripe": "#efe0be",
+      "hat_color": "#296756",
+      "scarf_color": "#d69c3e",
+      "scarf_stripe": "#b3443c",
+      "boot_color": "#264f42"
+    },
+    {
+      "tunic_color": "#2f6b53",
+      "tunic_accent": "#214e3c",
+      "pants_color": "#9c3a3a",
+      "pants_stripe": "#f2e3c2",
+      "hat_color": "#8a3545",
+      "scarf_color": "#e0b052",
+      "scarf_stripe": "#2f6b53",
+      "boot_color": "#573324"
+    },
+    {
+      "tunic_color": "#365d82",
+      "tunic_accent": "#264360",
+      "pants_color": "#a83e38",
+      "pants_stripe": "#f0e2c4",
+      "hat_color": "#a63a35",
+      "scarf_color": "#deb050",
+      "scarf_stripe": "#365d82",
+      "boot_color": "#383029"
+    }
+  ],
+  "lods": [
+    {
+      "vertexCount": 28657,
+      "vertexOffset": 0,
+      "vertexByteLength": 1375536,
+      "indexCount": 145920,
+      "indexOffset": 1375536,
+      "indexByteLength": 583680
+    },
+    {
+      "vertexCount": 4880,
+      "vertexOffset": 1959216,
+      "vertexByteLength": 234240,
+      "indexCount": 27714,
+      "indexOffset": 2193456,
+      "indexByteLength": 110856
+    },
+    {
+      "vertexCount": 1466,
+      "vertexOffset": 2304312,
+      "vertexByteLength": 70368,
+      "indexCount": 7692,
+      "indexOffset": 2374680,
+      "indexByteLength": 30768
+    }
+  ],
+  "clips": {
+    "walk": {
+      "start": 0,
+      "count": 48
+    },
+    "tow": {
+      "start": 48,
+      "count": 48
+    },
+    "carry": {
+      "start": 96,
+      "count": 32
+    },
+    "idle": {
+      "start": 128,
+      "count": 32
+    },
+    "worried": {
+      "start": 160,
+      "count": 24
+    },
+    "tapping": {
+      "start": 184,
+      "count": 32
+    },
+    "writing": {
+      "start": 216,
+      "count": 24
+    },
+    "work": {
+      "start": 240,
+      "count": 24
+    }
+  }
+}

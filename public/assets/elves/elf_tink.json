@@ -1,0 +1,102 @@
+{
+  "key": "tink",
+  "name": "Tink",
+  "cadence_mult": 0.96,
+  "layers": 15,
+  "boneCount": 48,
+  "totalFrames": 264,
+  "baseShades": [
+    "#8a3f28",
+    "#f1c7a7",
+    "#7d414b",
+    "#efe3ca",
+    "#3b5e70",
+    "#5c3b28"
+  ],
+  "outfitPool": [
+    {
+      "apron_color": "#3b5e70",
+      "tunic_color": "#efe3ca",
+      "tunic_accent": "#d9c8a7",
+      "hat_color": "#7d414b",
+      "pants_color": "#3e4b52",
+      "boot_color": "#5c3b28"
+    },
+    {
+      "apron_color": "#4a5d42",
+      "tunic_color": "#f2e7d0",
+      "tunic_accent": "#dbcaa8",
+      "hat_color": "#995d2d",
+      "pants_color": "#444038",
+      "boot_color": "#4a2f1f"
+    },
+    {
+      "apron_color": "#6b3944",
+      "tunic_color": "#ebe2d1",
+      "tunic_accent": "#d2c4ab",
+      "hat_color": "#365563",
+      "pants_color": "#3a3d45",
+      "boot_color": "#3e2a20"
+    }
+  ],
+  "lods": [
+    {
+      "vertexCount": 21645,
+      "vertexOffset": 0,
+      "vertexByteLength": 1038960,
+      "indexCount": 107256,
+      "indexOffset": 1038960,
+      "indexByteLength": 429024
+    },
+    {
+      "vertexCount": 3575,
+      "vertexOffset": 1467984,
+      "vertexByteLength": 171600,
+      "indexCount": 20220,
+      "indexOffset": 1639584,
+      "indexByteLength": 80880
+    },
+    {
+      "vertexCount": 1155,
+      "vertexOffset": 1720464,
+      "vertexByteLength": 55440,
+      "indexCount": 5934,
+      "indexOffset": 1775904,
+      "indexByteLength": 23736
+    }
+  ],
+  "clips": {
+    "walk": {
+      "start": 0,
+      "count": 48
+    },
+    "tow": {
+      "start": 48,
+      "count": 48
+    },
+    "carry": {
+      "start": 96,
+      "count": 32
+    },
+    "idle": {
+      "start": 128,
+      "count": 32
+    },
+    "worried": {
+      "start": 160,
+      "count": 24
+    },
+    "tapping": {
+      "start": 184,
+      "count": 32
+    },
+    "writing": {
+      "start": 216,
+      "count": 24
+    },
+    "work": {
+      "start": 240,
+      "count": 24
+    }
+  }
+}

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Santa’s Workshop — A Little Inference Magic</title>
+    <link rel="icon" type="image/png" href="./assets/icons/hud_trophy.png" />
+  </head>
+  <body>
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Loading Splash -->
+    <div id="loading-overlay">
+      <div class="loading-card">
+        <img src="./assets/icons/hud_trophy.png" alt="" class="loading-crest" />
+        <h1>Santa’s Workshop</h1>
+        <p class="loading-sub">A Little Inference Magic</p>
+        <div class="loading-bar-track"><div id="loading-bar-fill"></div></div>
+        <div id="loading-status">Warming the presses &amp; sculpting elves…</div>
+      </div>
+    </div>
+
+    <!-- Top Victorian Chrome HUD -->
+    <header id="hud-top">
+      <div class="hud-left">
+        <div class="site-block">
+          <div id="hud-title">YOUR WORKSHOP</div>
+          <div id="hud-subtitle">0 delivered · 0 pts</div>
+        </div>
+        <div class="pill cash-pill" title="Wish Bucks">
+          <img src="./assets/icons/hud_coin.png" alt="" />
+          <span id="hud-cash">55</span>
+        </div>
+        <div class="nav-wrap">
+          <button id="btn-nav-toggle" class="vbtn">Map &amp; View ▾</button>
+          <div id="nav-dropdown" class="dropdown hidden">
+            <button class="dd-btn" data-nav="player">F1 · <span id="nav-player-name">Your Workshop</span></button>
+            <button class="dd-btn" data-nav="vixen">F2 · Vixen’s Mill</button>
+            <button class="dd-btn" data-nav="snowglobe">F3 · Snowglobe Works</button>
+            <button class="dd-btn" data-nav="santa">F4 · Santa’s Sleigh</button>
+            <button class="dd-btn warm" data-nav="overview">HOME · Village Map</button>
+            <div class="dd-sep"></div>
+            <button id="btn-walls" class="dd-btn warm">V · Walls: Cutaway</button>
+            <button id="btn-tilt" class="dd-btn warm">T · Tilt: 42°</button>
+            <button id="btn-tilt-shift" class="dd-btn sel">✓ Tilt-Shift</button>
+            <div class="dd-sep"></div>
+            <button id="btn-quality" class="dd-btn">Graphics: Auto</button>
+            <button id="btn-fps-cap" class="dd-btn">FPS Limit: Auto</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <button id="race-ribbon" class="pill race-pill" title="Open Season Ledger [L]">
+          <div class="race-track">
+            <div id="race-crown" class="race-crown hidden">1st</div>
+            <div id="pin-vixen" class="race-pin pin-vixen"></div>
+            <div id="pin-snowglobe" class="race-pin pin-snowglobe"></div>
+            <div id="pin-player" class="race-pin pin-player"></div>
+          </div>
+          <img src="./assets/icons/hud_trophy.png" alt="" class="race-trophy" />
+        </button>
+      </div>
+
+      <div class="hud-right">
+        <div class="pill cal-pill" title="Days remaining until Christmas">
+          <img src="./assets/icons/hud_calendar.png" alt="" />
+          <span id="hud-days">90d</span>
+        </div>
+        <div class="speed-group">
+          <button class="vbtn spd-btn" data-speed="0">II</button>
+          <button class="vbtn spd-btn" data-speed="1">1×</button>
+          <button class="vbtn spd-btn" data-speed="2">2×</button>
+          <button class="vbtn spd-btn" data-speed="4">4×</button>
+        </div>
+        <div class="pill audio-pill">
+          <button id="btn-mute" class="icon-btn" title="Mute / Unmute [X]">🔊</button>
+          <input id="vol-slider" type="range" min="0" max="0.5" step="0.01" value="0.21" title="Music Volume" />
+        </div>
+        <button id="btn-guide" class="vbtn gold-txt">Guide</button>
+        <button id="btn-menu" class="vbtn red-btn">Menu</button>
+      </div>
+    </header>
+
+    <!-- Status Alert Pills (Letter Rush / Repair / Rollout) -->
+    <div id="alert-bar">
+      <button id="pill-storm" class="alert-pill storm hidden">
+        <img src="./assets/icons/hud_storm.png" alt="" />
+        <span id="pill-storm-txt">LETTER RUSH 2×!</span>
+      </button>
+      <button id="pill-repair" class="alert-pill repair hidden">
+        <img src="./assets/icons/hud_wrench.png" alt="" />
+        <span id="pill-repair-txt">Fix R1</span>
+      </button>
+      <button id="pill-rollout" class="alert-pill rollout hidden">
+        <img src="./assets/icons/rollout_canary.png" alt="" />
+        <span id="pill-rollout-txt">Rollout active</span>
+      </button>
+    </div>
+
+    <!-- Fading Event Toast & Transient Notice -->
+    <div id="toast-bar" class="hidden"></div>
+    <div id="notice-bar" class="hidden"></div>
+
+    <!-- Optional FPS & Performance Meter (F7) -->
+    <div id="fps-meter" class="hidden">60 FPS</div>
+
+    <!-- Bottom-Left Quick-Access Dock + Early-Game Goal Pill -->
+    <div id="quick-dock">
+      <button class="dock-btn" data-dock="build" title="Build Press [B]">
+        <img src="./assets/icons/hw_A100.png" alt="" />
+        <span class="dock-key">B</span>
+      </button>
+      <button class="dock-btn" data-dock="research" title="Research & Rollouts [R]">
+        <img src="./assets/icons/research_tray.png" alt="" />
+        <span class="dock-key">R</span>
+        <span id="dock-rollout-dot" class="dock-dot hidden"></span>
+      </button>
+      <button class="dock-btn" data-dock="assign" title="Moulds & Blueprints [P]">
+        <img src="./assets/icons/topo_moe.png" alt="" />
+        <span class="dock-key">P</span>
+      </button>
+      <button class="dock-btn" data-dock="charts" title="Performance Charts [C]">
+        <img src="./assets/icons/hud_calendar.png" alt="" />
+        <span class="dock-key">C</span>
+      </button>
+      <button class="dock-btn" data-dock="season" title="Season Ledger [L]">
+        <img src="./assets/icons/hud_trophy.png" alt="" />
+        <span class="dock-key">L</span>
+      </button>
+
+      <div id="goal-pill" class="pill goal-pill hidden">
+        <button id="goal-action-btn" class="goal-txt"></button>
+        <button id="goal-close-btn" class="goal-x" title="Dismiss">×</button>
+      </div>
+    </div>
+
+    <!-- Hover Tooltip & Controls Footer -->
+    <div id="hover-tooltip" class="hidden"></div>
+    <footer id="hud-footer">
+      WASD / Drag Pan · WHEEL Zoom · Q/E Rotate · B Build · R Research · P Blueprints · C Performance · L Season · SPACE Pause · 1/2/3 Speed · H Guide · F7 FPS
+    </footer>
+
+    <!-- Right-Side Screen-Space Inspector -->
+    <aside id="inspector-panel" class="hidden"></aside>
+
+    <!-- Centered Modals (Start / Guide / Ending / Leaderboard) -->
+    <div id="modal-backdrop" class="hidden">
+      <div id="modal-box"></div>
+    </div>
+
+    <!-- Hidden File Input for Save JSON Import -->
+    <input id="save-import-input" type="file" accept=".json,application/json" style="display:none" />
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

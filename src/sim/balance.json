@@ -1,0 +1,349 @@
+{
+  "version": 1,
+  "hardware": {
+    "A100": {
+      "name": "Snowflake 24",
+      "capacity": 24,
+      "compute": 1,
+      "bandwidth": 1,
+      "price": 90
+    },
+    "H100": {
+      "name": "Blizzard 24",
+      "capacity": 24,
+      "compute": 2.1,
+      "bandwidth": 1.65,
+      "price": 185
+    },
+    "H200": {
+      "name": "Glacier 40",
+      "capacity": 40,
+      "compute": 2.1,
+      "bandwidth": 2.35,
+      "price": 500
+    },
+    "B200": {
+      "name": "Aurora 56",
+      "capacity": 56,
+      "compute": 4,
+      "bandwidth": 3.9,
+      "price": 1350
+    }
+  },
+  "models": {
+    "small": {
+      "name": "Elf-GPT",
+      "base": 24,
+      "compact": 16,
+      "work": 1,
+      "price": 0,
+      "gate": 0,
+      "quality": {
+        "base": [
+          0.01,
+          0.03,
+          0.1,
+          0.35,
+          0.32,
+          0.16,
+          0.03
+        ],
+        "compact": [
+          0.02,
+          0.05,
+          0.13,
+          0.45,
+          0.25,
+          0.09,
+          0.01
+        ]
+      }
+    },
+    "medium": {
+      "name": "Rudolph-70B",
+      "base": 36,
+      "compact": 24,
+      "work": 1.6,
+      "price": 260,
+      "gate": 8,
+      "quality": {
+        "base": [
+          0,
+          0.01,
+          0.03,
+          0.16,
+          0.32,
+          0.34,
+          0.14
+        ],
+        "compact": [
+          0.005,
+          0.015,
+          0.06,
+          0.23,
+          0.34,
+          0.26,
+          0.09
+        ]
+      }
+    },
+    "large": {
+      "name": "Kringle-MoE",
+      "base": 48,
+      "compact": 36,
+      "work": 2.25,
+      "price": 880,
+      "gate": 38,
+      "quality": {
+        "base": [
+          0,
+          0,
+          0.01,
+          0.07,
+          0.22,
+          0.4,
+          0.3
+        ],
+        "compact": [
+          0,
+          0.005,
+          0.025,
+          0.12,
+          0.28,
+          0.37,
+          0.2
+        ]
+      }
+    }
+  },
+  "qualityNames": [
+    "Horrible",
+    "Very bad",
+    "Bad",
+    "Average",
+    "Good",
+    "Very good",
+    "Excellent"
+  ],
+  "multipliers": [
+    6900,
+    11500,
+    17250,
+    23000,
+    27600,
+    34500,
+    41400
+  ],
+  "research": {
+    "tray": {
+      "name": "Adjustable tray",
+      "price": 35,
+      "gate": 2,
+      "requires": [],
+      "desc": "Let a press craft several wish letters at once (each needs cabinet slots)."
+    },
+    "continuous": {
+      "name": "Replenishing trays",
+      "price": 45,
+      "requires": [
+        "tray"
+      ],
+      "desc": "Slide a new wish letter in as soon as one finishes — no waiting for the whole tray wave."
+    },
+    "paging": {
+      "name": "Indexed addressing",
+      "price": 55,
+      "requires": [
+        "tray"
+      ],
+      "desc": "Place a wish letter's symbols in any free cabinet slots instead of needing one solid row."
+    },
+    "prefix": {
+      "name": "Saved openings",
+      "price": 65,
+      "requires": [
+        "paging"
+      ],
+      "desc": "Reuse matching wish-letter openings across letters without recarving them."
+    },
+    "packing": {
+      "name": "Double-impression tiles",
+      "price": 75,
+      "requires": [
+        "paging"
+      ],
+      "desc": "Tuck two wish symbols into each cabinet slot (doubles slot room; saved openings match 2-symbol starts)."
+    },
+    "chunking": {
+      "name": "Measured feeding",
+      "price": 30,
+      "requires": [
+        "continuous"
+      ],
+      "desc": "Slice big new wish letters into tiny bites between toy stamps so sleds keep flowing smoothly."
+    },
+    "compact": {
+      "name": "Compact mould preparation",
+      "price": 60,
+      "gate": 6,
+      "requires": [],
+      "desc": "Prepare slimmer toy moulds for Rudolph-70B and Kringle-MoE so more cabinet slots stay free."
+    },
+    "tensor": {
+      "name": "Linked presses",
+      "price": 120,
+      "gate": 6,
+      "gpus": 2,
+      "requires": [],
+      "desc": "Link 2+ presses together so one huge toy mould fits across their combined cabinets."
+    },
+    "least": {
+      "name": "Work-aware dispatch",
+      "price": 30,
+      "gate": 6,
+      "requires": [],
+      "desc": "Send each wish letter to the press with the lightest work and shortest conveyor ride."
+    },
+    "affinity": {
+      "name": "Opening-aware dispatch",
+      "price": 30,
+      "requires": [
+        "prefix",
+        "least"
+      ],
+      "desc": "Send wish letters to presses that already hold the same saved opening."
+    },
+    "pd": {
+      "name": "Preparation & making lines",
+      "price": 160,
+      "gate": 20,
+      "requires": [
+        "paging",
+        "continuous"
+      ],
+      "desc": "Dedicate some rooms to prepping wish letters and others strictly to smooth toy stamping."
+    },
+    "experts": {
+      "name": "Expert serving",
+      "price": 160,
+      "gate": 20,
+      "requires": [
+        "paging",
+        "continuous"
+      ],
+      "desc": "Split Kringle-MoE's four specialist moulds (Star, Fir, Bell, Heart) across cooperating rooms."
+    },
+    "redundant": {
+      "name": "Redundant experts",
+      "price": 180,
+      "gate": 62,
+      "requires": [
+        "experts"
+      ],
+      "desc": "Place extra copies of busy specialists to clear hot-symbol traffic jams."
+    }
+  },
+  "ports": [
+    [
+      0,
+      0
+    ],
+    [
+      0,
+      4
+    ],
+    [
+      0,
+      8
+    ],
+    [
+      0,
+      12
+    ],
+    [
+      12,
+      0
+    ],
+    [
+      12,
+      4
+    ],
+    [
+      12,
+      8
+    ],
+    [
+      12,
+      12
+    ]
+  ],
+  "junction": [
+    -2,
+    4
+  ],
+  "maxGpus": 8,
+  "tokenizerPrice": 45,
+  "tokenizerMax": 3,
+  "timing": {
+    "reception": 0.25,
+    "tokenizerBase": 0.25,
+    "tokenizerSymbol": 0.12,
+    "attempt": 65,
+    "physicalAttemptAllowance": 25,
+    "patience": 185,
+    "physicalPatienceAllowance": 40,
+    "retry": 0.5,
+    "exit": 1,
+    "wrap": 0.25,
+    "wake": 0.1,
+    "stamp": 0.2,
+    "install": 10,
+    "research": 20,
+    "repair": 4,
+    "routerSwap": 1,
+    "faultMean": 5400
+  },
+  "network": {
+    "speed": 16,
+    "capacity": 16,
+    "input": 0.125,
+    "gift": 1,
+    "expert": 0.125,
+    "outputInterval": 0.1
+  },
+  "kernel": {
+    "weight": 5.175,
+    "weightScale": 0.9,
+    "kv": 0.115,
+    "arithmetic": 1.725,
+    "overhead": 0.69,
+    "decode": 0.2,
+    "attention": 0.046,
+    "tensor": 0.9
+  },
+  "demand": {
+    "gates": [
+      0,
+      8,
+      22,
+      58,
+      125
+    ],
+    "ceilings": [
+      0.072,
+      0.15,
+      0.3,
+      0.5,
+      0.68
+    ],
+    "floor": 0.04,
+    "update": 10,
+    "stormCycle": 120,
+    "stormStart": 60,
+    "stormEnd": 90,
+    "stormFactor": 2,
+    "calmFactor": 0.8
+  },
+  "buildBugProbability": 0.02,
+  "advancedBuildBugProbability": 0.14
+}
