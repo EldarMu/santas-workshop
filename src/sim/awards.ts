@@ -94,9 +94,9 @@ export const AWARDS: AwardDef[] = [
     id: 'no_elf_left_behind',
     icon: 'hud_calendar',
     cozy_name: 'No Elf Left Behind',
-    tech_name: '98% SLO Attainment',
+    tech_name: '98% Completion Rate',
     cozy_hint: 'Finish with >= 98% Satisfied Wishes across 500+ completed sleds.',
-    tech_hint: 'Maintain >= 98% end-to-end request SLO across 500+ completed orders.',
+    tech_hint: 'Maintain >= 98% end-to-end request completion rate across 500+ completed orders.',
   },
   {
     id: 'lean_workshop',

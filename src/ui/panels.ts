@@ -64,7 +64,7 @@ const RESEARCH_TAGS: Record<string, string> = {
   continuous: 'Press Disk · Slide a new letter in as soon as one finishes (no wave stall)',
   paging: 'Press Disk · Place wish symbols in any free cabinet slots (no wasted gaps)',
   prefix: 'Press Disk · Reuse matching wish-letter openings across letters without recarving',
-  packing: 'Press Disk · Tuck 2 wish symbols per cabinet slot (doubles room; 2-symbol openings)',
+  packing: 'Press Disk · Tuck 2 wish symbols per cabinet slot (doubles room; 2-symbol openings; slight finish softness)',
   chunking: 'Press Disk · Slice new letters into tiny bites between toy stamps so sleds stay smooth',
   compact: 'Mould Plan (Instant) · Slimmer Rudolph & Kringle moulds leave more free cabinet slots',
   tensor: 'Setup Plan (Instant) · Link 2+ presses together to share one giant toy mould',
@@ -793,10 +793,10 @@ export class WorkshopUI {
           ${
             pd
               ? tech
-                ? '8 × H200 40GB · Compact 70B Dense<br/>Radix Tree Cache · Prefix-Affinity Router · Isolated Decode'
+                ? '8 × H200 (40 HBM pages) · Compact 70B Dense<br/>Radix Tree Cache · Prefix-Affinity Router · Isolated Decode'
                 : '8 × Glacier 40 · Compact Rudolph-70B<br/>Saved Openings · Opening-Aware Router · Dedicated Stamping Rooms'
               : tech
-                ? '8 × H200 40GB · Compact 70B Dense<br/>Continuous · Elastic Paged · Chunked Prefill · Prefix Reuse'
+                ? '8 × H200 (40 HBM pages) · Compact 70B Dense<br/>Continuous · Elastic Paged · Chunked Prefill · Prefix Reuse'
                 : '8 × Glacier 40 · Compact Rudolph-70B<br/>Replenishing Trays · Indexed Slots · Measured Feeding · Saved Openings'
           }
         </div>
@@ -932,6 +932,11 @@ export class WorkshopUI {
         <button id="btn-auto-tune" class="vbtn ${settings.automatic ? 'sel' : ''}" style="width:100%">
           ${settings.automatic ? 'Automatic tuning: ON (Recommended)' : 'Restore automatic tuning'}
         </button>
+        ${
+          settings.automatic && (tech ? g.tune_note_tech : g.tune_note)
+            ? `<div class="card-desc" style="color:#d9e8cb;font-size:11.5px;background:rgba(213,171,95,0.10);border:1px solid rgba(213,171,95,0.28);border-radius:7px;padding:5px 8px">${esc((tech ? g.tune_note_tech : g.tune_note)!)}</div>`
+            : ''
+        }
         <div class="btn-row">
           <button id="btn-b-plus" class="vbtn" ${trayReason ? 'disabled' : ''}>${tech ? 'Max Batch (B) +1' : 'Tray +1'}</button>
           ${hasTray ? `<button id="btn-b-minus" class="vbtn">${tech ? 'Max Batch (B) −1' : 'Tray −1'}</button>` : ''}
@@ -1193,10 +1198,10 @@ export class WorkshopUI {
     const tech = glossary.isTechnical();
     const room = Number(this.data ?? 0);
     const hwNotes: Record<HardwareKey, string> = {
-      A100: tech ? 'Starter 24GB GPU · 24 HBM pages · 1.0× compute.' : 'Affordable starter frame · 24 slots · 1.0× crafting speed.',
-      H100: tech ? 'High-throughput 24GB GPU · 2.1× compute over A100.' : 'Turbo 24-slot frame · 2.1× faster crafting than Snowflake 24!',
-      H200: tech ? 'High-memory 40GB GPU · fits quantized 70B & large KV batches cleanly.' : 'Spacious 40-slot frame · fits Rudolph-70B & large batches cleanly.',
-      B200: tech ? 'Flagship 56GB GPU · 4.0× compute · fits full-precision 70B & MoE.' : 'Flagship 56-slot powerhouse · 4.0× speed · fits Full Kringle-MoE!',
+      A100: tech ? 'Starter GPU · 24 normalized HBM pages · 1.0× compute.' : 'Affordable starter frame · 24 slots · 1.0× crafting speed.',
+      H100: tech ? 'High-throughput GPU · 24 normalized HBM pages · 2.1× compute over A100.' : 'Turbo 24-slot frame · 2.1× faster crafting than Snowflake 24!',
+      H200: tech ? 'High-memory GPU · 40 normalized HBM pages · fits quantized 70B & large KV batches.' : 'Spacious 40-slot frame · fits Rudolph-70B & large batches cleanly.',
+      B200: tech ? 'Flagship GPU · 56 normalized HBM pages · 4.0× compute · fits full-precision 70B & MoE.' : 'Flagship 56-slot powerhouse · 4.0× speed · fits Full Kringle-MoE!',
     };
 
     const html = `

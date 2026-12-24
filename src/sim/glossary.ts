@@ -31,10 +31,10 @@ const state: PrefsState = {
 };
 
 export const HW_TECH: Record<HardwareKey, string> = {
-  A100: 'A100 24GB',
-  H100: 'H100 24GB',
-  H200: 'H200 40GB',
-  B200: 'B200 56GB',
+  A100: 'A100 · 24p',
+  H100: 'H100 · 24p',
+  H200: 'H200 · 40p',
+  B200: 'B200 · 56p',
 };
 
 export const MODEL_TECH: Record<ModelKey, string> = {
@@ -48,7 +48,7 @@ export const RESEARCH_TECH: Record<string, [string, string]> = {
   continuous: ['Continuous Batching', 'Refill the batch on every decode step — admit the next request as soon as one finishes'],
   paging: ['PagedAttention', 'Split each request’s KV cache into non-contiguous HBM pages — removes contiguous-span limits and unlocks Elastic allocation'],
   prefix: ['Radix Prefix Caching', 'Index prompt KV blocks in a Radix tree so requests sharing a prefix skip recomputing those prefill tokens'],
-  packing: ['FP8 KV Cache Packing', 'Pack 2 tokens per KV page (halves KV footprint & read bandwidth; requires 2-token aligned prefixes)'],
+  packing: ['FP8 KV Cache Packing', 'Pack 2 tokens per KV page (2× KV capacity & bandwidth; 2-token aligned prefixes; slight FP8 precision drop)'],
   chunking: ['Chunked Prefill', 'Cap prefill tokens computed per step so long prompts cannot stall decode steps and spike TPOT'],
   compact: ['Weight-Only Quantization', 'Quantize 70B & MoE weights to free HBM for KV cache and speed up memory-bound decode, with a slight quality drop'],
   tensor: ['Tensor Parallelism (TP)', 'Shard weights & KV across 2+ lockstep GPUs via AllReduce so models larger than one GPU fit'],
@@ -78,7 +78,7 @@ export const METRICS_COZY: Record<string, string> = {
 export const METRICS_TECH: Record<string, string> = {
   first_toy: 'TTFT (P95)',
   between_toys: 'TPOT (P95)',
-  satisfied: 'SLO Attainment',
+  satisfied: 'Completion Rate',
   slots: 'HBM / KV Pages',
   mould: 'Weights',
   saved: 'Radix Cache',

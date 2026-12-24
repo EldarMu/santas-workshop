@@ -53,12 +53,42 @@ export function active(order: OrderRecord): boolean {
 
 export { nextSymbol, randomU };
 
-export function quality(model: ModelKey, precision: PrecisionKey, u: number): number {
+export const PACKING_QUALITY_SHIFT = 0.035;
+
+// Zipf popularity curve over all 16 two-symbol opening pairs (s = 1.15), matching realistic skewed
+// prompt traffic for both Radix prefix caching and MoE hot-expert load without hardcoded templates.
+const PREFIX_PAIRS: ReadonlyArray<readonly [number, number]> = [
+  [0, 0], [0, 1], [1, 0], [1, 1],
+  [0, 2], [2, 0], [1, 2], [2, 1],
+  [0, 3], [3, 0], [1, 3], [3, 1],
+  [2, 2], [2, 3], [3, 2], [3, 3],
+];
+const PREFIX_CDF: number[] = (() => {
+  const raw = PREFIX_PAIRS.map((_, r) => 1.0 / Math.pow(r + 1, 1.15));
+  const sum = raw.reduce((a, b) => a + b, 0);
+  let acc = 0;
+  const cdf = raw.map((w) => {
+    acc += w / sum;
+    return acc;
+  });
+  cdf[cdf.length - 1] = 1.0;
+  return cdf;
+})();
+
+export function samplePrefixPair(u: number): readonly [number, number] {
+  for (let i = 0; i < PREFIX_PAIRS.length; i++) {
+    if (u <= PREFIX_CDF[i]) return PREFIX_PAIRS[i];
+  }
+  return PREFIX_PAIRS[PREFIX_PAIRS.length - 1];
+}
+
+export function quality(model: ModelKey, precision: PrecisionKey, u: number, packed = false): number {
+  const effU = packed ? Math.max(0, u - PACKING_QUALITY_SHIFT) : u;
   let total = 0;
   const dist = C.models[model].quality[precision];
   for (let index = 0; index < dist.length; index++) {
     total += dist[index];
-    if (u < total) return index;
+    if (effU < total) return index;
   }
   return 6;
 }
@@ -273,6 +303,8 @@ export class Simulation {
   tune_state = { preemptions: 0, alloc_fail: 0, pressure: 0, last_pre: 0, last_af: 0 };
   metrics: {
     produced: number;
+    produced_raw: number;
+    discarded: number;
     symbols: number;
     cache_hits: number;
     evictions: number;
@@ -293,6 +325,7 @@ export class Simulation {
     expert_activations: number[];
     expert_wait: number[];
     rollouts_canary_caught: number;
+    rollouts_rolling_caught: number;
     rollouts_fleet_failed: number;
     rollouts_succeeded: number;
     pd_handoffs: number;
@@ -318,6 +351,8 @@ export class Simulation {
     this.initMaintenance(record_history);
     this.metrics = {
       produced: 0,
+      produced_raw: 0,
+      discarded: 0,
       symbols: 0,
       cache_hits: 0,
       evictions: 0,
@@ -338,6 +373,7 @@ export class Simulation {
       expert_activations: [0, 0, 0, 0],
       expert_wait: [0.0, 0.0, 0.0, 0.0],
       rollouts_canary_caught: 0,
+      rollouts_rolling_caught: 0,
       rollouts_fleet_failed: 0,
       rollouts_succeeded: 0,
       pd_handoffs: 0,
@@ -463,15 +499,9 @@ export class Simulation {
       for (let i = 0; i < P; i++) {
         syms.push(Math.floor(this.rand('symbol', number, i) * 4));
       }
-      if (this.rand('prefixDecision', number) < 0.5) {
-        const tpl = [
-          [0, 0],
-          [0, 1],
-          [1, 0],
-        ][Math.floor(this.rand('prefixTemplate', number) * 3)];
-        syms[0] = tpl[0];
-        syms[1] = tpl[1];
-      }
+      const [p0, p1] = samplePrefixPair(this.rand('prefixZipf', number));
+      syms[0] = p0;
+      syms[1] = p1;
     } else {
       syms = symbols.slice();
     }
@@ -578,6 +608,13 @@ export class Simulation {
     }
   }
 
+  private discardGift(gift: GiftRecord | undefined): void {
+    if (!gift || gift.status === 'DISCARDED' || gift.status === 'DELIVERED') return;
+    gift.status = 'DISCARDED';
+    this.metrics.discarded = (this.metrics.discarded ?? 0) + 1;
+    this.metrics.produced = Math.max(0, (this.metrics.produced_raw ?? this.metrics.produced ?? 0) - this.metrics.discarded);
+  }
+
   retry(o: OrderRecord, reason: string): void {
     if (!active(o)) return;
     const old = o.attempt;
@@ -585,9 +622,12 @@ export class Simulation {
     if (old) this.attempts[old].status = 'CANCELLED';
     this.cancelExecution(o.execution ? this.executions[o.execution] : undefined);
     o.execution = null;
+    // Clear intra-attempt TPOT watermark so retry backoff + re-prefill never contaminate serve_gaps!
+    delete o.last_produced;
+    delete o.last_produced_attempt;
     for (let i = 0; i < o.committed.length; i++) {
       const gid = o.committed[i];
-      if (gid && gid !== o.delivered[i]) this.gifts[gid].status = 'DISCARDED';
+      if (gid && gid !== o.delivered[i]) this.discardGift(this.gifts[gid]);
       o.committed[i] = o.delivered[i];
     }
     this.pending = this.pending.filter((oid) => oid !== o.id);
@@ -605,9 +645,11 @@ export class Simulation {
     o.phase = 'PARTIAL_DEPARTURE';
     this.cancelExecution(o.execution ? this.executions[o.execution] : undefined);
     if (o.attempt) this.attempts[o.attempt].status = 'CANCELLED';
+    delete o.last_produced;
+    delete o.last_produced_attempt;
     for (let i = 0; i < o.committed.length; i++) {
       const gid = o.committed[i];
-      if (gid && gid !== o.delivered[i]) this.gifts[gid].status = 'DISCARDED';
+      if (gid && gid !== o.delivered[i]) this.discardGift(this.gifts[gid]);
     }
     this.failed += 1;
     this.addOutcome(false, 0.3);
@@ -701,6 +743,12 @@ export class Simulation {
     };
   }
 
+  deployedFeatures(): string[] {
+    return this.researched.filter(
+      (f) => !this.pending_rollouts.includes(f) && (!this.rollout || this.rollout.feature !== f),
+    );
+  }
+
   makeGroup(
     members: number[],
     model: ModelKey = 'small',
@@ -710,7 +758,7 @@ export class Simulation {
     experts?: number[] | null,
     moeUnit: string | null = null,
   ): GroupRecord {
-    const feats = features ? features.slice() : this.researched.slice();
+    const feats = features ? features.slice() : this.deployedFeatures();
     const T = members.length;
     const exps = Array.from(new Set(experts ?? [])).sort((a, b) => a - b);
     let free = 0;
@@ -752,6 +800,9 @@ export class Simulation {
       available: this.now,
       radix: radixRoot(),
       pages,
+      tune_preemptions: 0,
+      tune_alloc_fail: 0,
+      tune_pressure: 0,
     };
     this.groups[gid] = g;
     for (const i of members) this.gpus[i].group = gid;
@@ -874,6 +925,7 @@ export class Simulation {
     }
     if (chosen.length < remaining) {
       this.metrics.allocation_failures += 1;
+      g.tune_alloc_fail = (g.tune_alloc_fail ?? 0) + 1;
       if (eligible.length >= remaining) {
         this.metrics.fragmentation += 1;
         this.show('frag_bonk', { group: g.id, need: remaining });
@@ -1245,6 +1297,7 @@ export class Simulation {
     const required = Math.ceil((x.processed + 1) / this.packing(g));
     this.cancelExecution(x);
     this.metrics.preemptions += 1;
+    g.tune_preemptions = (g.tune_preemptions ?? 0) + 1;
     this.show('preempt', { group: g.id, order: o.id, execution: x.id });
     o.execution = null;
     o.phase = 'WAITING_FOR_SPACE';
@@ -1525,12 +1578,15 @@ export class Simulation {
         }
         if (allocated && !x.cancelled) actions.push(makeAction(x, 1));
       }
-      let budget = actions.length > 0 ? g.settings.mixed_budget : g.settings.idle_budget;
+      const chunked = g.features.includes('chunking');
+      // Without chunked prefill, incoming prompts are NOT gated by mixed_budget: full prompts enter
+      // alongside active decodes (bounded by idle_budget), causing real decode TPOT stalls until chunking slices them.
+      let budget = chunked && actions.length > 0 ? g.settings.mixed_budget : g.settings.idle_budget;
       for (const x of xs.filter((ex) => ex.phase === 'PREFILL')) {
         if (x.cancelled) continue;
         if (actions.length >= g.settings.B || budget <= 0) break;
         let n = x.context.length - x.processed;
-        if (g.features.includes('chunking')) n = Math.min(n, budget);
+        if (chunked) n = Math.min(n, budget);
         else if (n > budget && actions.length > 0) break;
         actions.push(makeAction(x, n));
         budget -= n;
@@ -1719,7 +1775,7 @@ export class Simulation {
       symbol,
       model: g.model,
       precision: g.precision,
-      quality: quality(g.model, g.precision, o.quality_u),
+      quality: quality(g.model, g.precision, o.quality_u, g.features.includes('packing')),
       computed: this.now,
       status: 'OUTPUT',
       gpu: g.members[0],
@@ -1728,7 +1784,8 @@ export class Simulation {
     o.committed[index] = gid;
     x.context.push(symbol);
     x.committed += 1;
-    this.metrics.produced = (this.metrics.produced ?? 0) + 1;
+    this.metrics.produced_raw = (this.metrics.produced_raw ?? this.metrics.produced ?? 0) + 1;
+    this.metrics.produced = Math.max(0, this.metrics.produced_raw - (this.metrics.discarded ?? 0));
     if (g.members.length > 1 && g.precision === 'base') {
       this.metrics.tp_base_toys = (this.metrics.tp_base_toys ?? 0) + 1;
     }
@@ -1736,10 +1793,11 @@ export class Simulation {
       o.first_produced = this.now;
       this.metrics.serve_first.push(this.now - o.accepted);
     }
-    if (o.last_produced !== undefined) {
+    if (o.last_produced !== undefined && o.last_produced_attempt === x.attempt) {
       this.metrics.serve_gaps.push(this.now - o.last_produced);
     }
     o.last_produced = this.now;
+    o.last_produced_attempt = x.attempt;
     this.show('decode_stamp', { group: g.id, gpu: g.members[0], quality: gift.quality });
     const ready = Math.max(this.now + (this.physical_visits ? 1.10 : 0), g.output_free);
     g.output_free = ready + 0.1;
@@ -1855,7 +1913,7 @@ export class Simulation {
       gift.status === 'DISCARDED' ||
       this.now >= o.overall_deadline
     ) {
-      gift.status = 'DISCARDED';
+      this.discardGift(gift);
       return;
     }
     if (o.delivered[gift.index]) return;
@@ -2451,7 +2509,12 @@ export class Simulation {
   }
 
   applyFeatureToGroup(g: GroupRecord, feature: string, build: string, fitScale = 1.0): void {
-    g.features = this.researched.slice();
+    // Only add the feature being rolled out (plus already-unlocked non-press instant features);
+    // never silently install other researched features still waiting in pending_rollouts!
+    for (const f of this.researched) {
+      if (!PRESS_ROLLOUT_FEATURES.has(f) && !g.features.includes(f)) g.features.push(f);
+    }
+    if (!g.features.includes(feature)) g.features.push(feature);
     g.build = build;
     if (feature === 'tray') {
       g.settings.B = 4;
@@ -2738,7 +2801,7 @@ export class Simulation {
         this.schedule(this.now + soakDur, 'canary_soak_done', { build: r.build, probe: pid }, 0);
       } else if (r.buggy) {
         if (r.strategy === 'rolling') {
-          this.metrics.rollouts_canary_caught = (this.metrics.rollouts_canary_caught ?? 0) + 1;
+          this.metrics.rollouts_rolling_caught = (this.metrics.rollouts_rolling_caught ?? 0) + 1;
           this.say(
             `Rolling wave caught a faulty ${C.research[r.feature].name} disk! Other presses stayed online. Rebuilding.`,
             'fault',
@@ -2885,8 +2948,18 @@ export class Simulation {
         ts.alloc_fail = dAf;
         ts.pressure = Math.min(10, Math.max(0, ts.pressure - 1) + dPre * 2 + (dAf >= 3 ? 1 : 0));
         for (const g of Object.values(this.groups)) {
+          // Localize KV preemption & allocation-failure pressure per press group so one cramped GPU
+          // never throttles spacious healthy GPUs across the workshop!
+          const gPre = g.tune_preemptions ?? 0;
+          const gAf = g.tune_alloc_fail ?? 0;
+          g.tune_preemptions = 0;
+          g.tune_alloc_fail = 0;
+          g.tune_pressure = Math.min(10, Math.max(0, (g.tune_pressure ?? 0) - 1) + gPre * 2 + (gAf >= 3 ? 1 : 0));
           if ((g.settings.automatic ?? true) && g.role !== 'moe_expert') {
-            g.settings = this.healthySettings(g);
+            const prev = g.settings;
+            const next = this.healthySettings(g);
+            g.settings = next;
+            this.recordAutotuneNote(g, prev, next);
           }
         }
       }
@@ -2984,8 +3057,7 @@ export class Simulation {
     const worstPages = Math.max(1, Math.ceil((2 * this.bound) / b));
     const avgPages = Math.max(1, Math.ceil((this.bound + 1) / b));
     const safeBounded = Math.max(1, Math.floor(kvPages / worstPages));
-    const ts = this.tune_state;
-    const pressure = ts.pressure ?? 0;
+    const pressure = g.tune_pressure ?? 0;
     const recentSrc = this.metrics.serve_gaps.length > 0 ? this.metrics.serve_gaps : this.metrics.gaps;
     const recentGaps = recentSrc.slice(-30);
     const gap95 = recentGaps.length >= 5 ? p95(recentGaps) : null;
@@ -3048,6 +3120,73 @@ export class Simulation {
       }
     }
     return settings;
+  }
+
+  private recordAutotuneNote(g: GroupRecord, prev: GroupSettings, next: GroupSettings): void {
+    const cozyDiffs: string[] = [];
+    const techDiffs: string[] = [];
+    const pressure = g.tune_pressure ?? 0;
+    const recentSrc = this.metrics.serve_gaps.length > 0 ? this.metrics.serve_gaps : this.metrics.gaps;
+    const recentGaps = recentSrc.slice(-30);
+    const gap95 = recentGaps.length >= 5 ? p95(recentGaps) : null;
+    const queueDepth = this.pending.length;
+
+    if (prev.reservation !== next.reservation) {
+      const whyCozy = next.reservation === 'BOUNDED' ? 'slot pressure on this press' : 'free slots available';
+      const whyTech = next.reservation === 'BOUNDED' ? 'local KV pressure' : 'KV headroom clear';
+      cozyDiffs.push(
+        `${prev.reservation === 'ELASTIC' ? 'Smart Paging' : 'Reserved Slots'}→${next.reservation === 'ELASTIC' ? 'Smart Paging' : 'Reserved Slots'} (${whyCozy})`,
+      );
+      techDiffs.push(`${prev.reservation}→${next.reservation} (${whyTech})`);
+    }
+    if (prev.B !== next.B) {
+      const whyCozy =
+        next.B < prev.B
+          ? pressure > 0
+            ? 'local slot pressure'
+            : 'lighter queue'
+          : 'free slots & busy queue';
+      const whyTech =
+        next.B < prev.B
+          ? pressure > 0
+            ? 'local KV pressure'
+            : 'low queue depth'
+          : 'KV headroom & queue';
+      cozyDiffs.push(`Tray ${prev.B}→${next.B} (${whyCozy})`);
+      techDiffs.push(`B ${prev.B}→${next.B} (${whyTech})`);
+    }
+    if (prev.decode_limit !== next.decode_limit && next.decode_limit !== next.B) {
+      const whyCozy = next.decode_limit < prev.decode_limit ? 'keeping toy pace smooth' : 'steady toy pace';
+      const whyTech = next.decode_limit < prev.decode_limit ? 'high TPOT' : 'TPOT headroom';
+      cozyDiffs.push(`Making batch ${prev.decode_limit}→${next.decode_limit} (${whyCozy})`);
+      techDiffs.push(`decode_cap ${prev.decode_limit}→${next.decode_limit} (${whyTech})`);
+    }
+    if (prev.mixed_budget !== next.mixed_budget) {
+      const whyCozy =
+        next.mixed_budget < prev.mixed_budget
+          ? gap95 !== null && gap95 > 5.0
+            ? 'smoothing toy pace'
+            : 'calm queue'
+          : this.is_storm || queueDepth >= 5
+            ? 'letter rush backlog'
+            : 'busy queue';
+      const whyTech =
+        next.mixed_budget < prev.mixed_budget
+          ? gap95 !== null && gap95 > 5.0
+            ? 'protecting TPOT'
+            : 'low queue'
+          : this.is_storm || queueDepth >= 5
+            ? 'storm backlog'
+            : 'queue depth';
+      cozyDiffs.push(`Prep chunk ${prev.mixed_budget}→${next.mixed_budget} (${whyCozy})`);
+      techDiffs.push(`chunk ${prev.mixed_budget}→${next.mixed_budget} (${whyTech})`);
+    }
+    if (cozyDiffs.length > 0) {
+      g.tune_note = `Auto-tuned: ${cozyDiffs.join(' · ')}`;
+      g.tune_note_tech = `Auto-tuned: ${techDiffs.join(' · ')}`;
+      const roomLabel = g.members.length === 1 ? `Room ${g.members[0] + 1}` : `Rooms ${g.members.map((m) => m + 1).join('+')}`;
+      this.say(`${roomLabel} ${g.tune_note}`, 'info');
+    }
   }
 
   // =========================================================================
@@ -3218,7 +3357,7 @@ export class Simulation {
   shelfReady(gift: GiftRecord): void {
     const o = this.orders[gift.order];
     if (o.status !== 'WAITING' || o.attempt !== gift.attempt || gift.status === 'DISCARDED') {
-      gift.status = 'DISCARDED';
+      this.discardGift(gift);
       return;
     }
     gift.status = 'ON_SHELF';
@@ -3314,7 +3453,7 @@ export class Simulation {
       const gift = this.gifts[d.gift];
       const o = this.orders[gift.order];
       if (o.status !== 'WAITING' || o.attempt !== gift.attempt || gift.status === 'DISCARDED') {
-        gift.status = 'DISCARDED';
+        this.discardGift(gift);
         return true;
       }
       gift.status = 'COLLECTION_BELT';
@@ -3538,7 +3677,10 @@ export class Simulation {
         last_af: obj.metrics.allocation_failures ?? 0,
       };
     }
-    obj.metrics.produced ??= obj.ids.gift ?? 0;
+    obj.metrics.produced_raw ??= obj.metrics.produced ?? obj.ids.gift ?? 0;
+    obj.metrics.discarded ??= Object.values(obj.gifts ?? {}).filter((g: any) => g.status === 'DISCARDED').length;
+    obj.metrics.produced = Math.max(0, obj.metrics.produced_raw - obj.metrics.discarded);
+    obj.metrics.rollouts_rolling_caught ??= 0;
     obj.metrics.serve_first ??= [];
     obj.metrics.serve_gaps ??= [];
     obj.metrics.expert_activations ??= [0, 0, 0, 0];

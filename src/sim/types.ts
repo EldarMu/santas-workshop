@@ -126,6 +126,11 @@ export interface GroupRecord {
   available: number;
   radix: RadixNode;
   pages: PageRecord[];
+  tune_preemptions?: number;
+  tune_alloc_fail?: number;
+  tune_pressure?: number;
+  tune_note?: string;
+  tune_note_tech?: string;
 }
 
 export interface OrderRecord {
@@ -154,6 +159,7 @@ export interface OrderRecord {
   retry_reason: string | null;
   first_produced?: number;
   last_produced?: number;
+  last_produced_attempt?: string | null;
   tokenizer?: number;
   token_start?: number;
   token_end?: number;
