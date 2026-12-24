@@ -129,6 +129,7 @@ export interface GroupRecord {
   tune_preemptions?: number;
   tune_alloc_fail?: number;
   tune_pressure?: number;
+  serve_gaps?: number[];
   tune_note?: string;
   tune_note_tech?: string;
 }
@@ -160,6 +161,7 @@ export interface OrderRecord {
   first_produced?: number;
   last_produced?: number;
   last_produced_attempt?: string | null;
+  pending_gaps?: Array<{ giftId: string; gap: number; groupId: string }>;
   tokenizer?: number;
   token_start?: number;
   token_end?: number;

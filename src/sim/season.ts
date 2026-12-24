@@ -245,10 +245,8 @@ export class NorthPoleSeason {
   }
 
   counters(s: Simulation): SiteCounters {
-    const rawProduced = s.metrics.produced_raw ?? s.metrics.produced ?? s.ids.gift ?? 0;
-    const discarded = s.metrics.discarded ?? 0;
     return {
-      made: Math.max(0, rawProduced - discarded),
+      made: s.metrics.produced ?? 0,
       delivered: s.shipping_totals.toys,
       quality: s.shipping_totals.quality_units,
       sleds: s.completed,

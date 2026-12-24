@@ -612,7 +612,10 @@ export class Simulation {
     if (!gift || gift.status === 'DISCARDED' || gift.status === 'DELIVERED') return;
     gift.status = 'DISCARDED';
     this.metrics.discarded = (this.metrics.discarded ?? 0) + 1;
-    this.metrics.produced = Math.max(0, (this.metrics.produced_raw ?? this.metrics.produced ?? 0) - this.metrics.discarded);
+    const o = this.orders[gift.order];
+    if (o?.pending_gaps) {
+      o.pending_gaps = o.pending_gaps.filter((pg) => pg.giftId !== gift.id);
+    }
   }
 
   retry(o: OrderRecord, reason: string): void {
@@ -622,9 +625,10 @@ export class Simulation {
     if (old) this.attempts[old].status = 'CANCELLED';
     this.cancelExecution(o.execution ? this.executions[o.execution] : undefined);
     o.execution = null;
-    // Clear intra-attempt TPOT watermark so retry backoff + re-prefill never contaminate serve_gaps!
+    // Clear intra-attempt TPOT watermark & uncommitted gaps so retry backoff, re-prefill & discarded gifts never contaminate serve_gaps!
     delete o.last_produced;
     delete o.last_produced_attempt;
+    o.pending_gaps = [];
     for (let i = 0; i < o.committed.length; i++) {
       const gid = o.committed[i];
       if (gid && gid !== o.delivered[i]) this.discardGift(this.gifts[gid]);
@@ -647,6 +651,7 @@ export class Simulation {
     if (o.attempt) this.attempts[o.attempt].status = 'CANCELLED';
     delete o.last_produced;
     delete o.last_produced_attempt;
+    o.pending_gaps = [];
     for (let i = 0; i < o.committed.length; i++) {
       const gid = o.committed[i];
       if (gid && gid !== o.delivered[i]) this.discardGift(this.gifts[gid]);
@@ -803,6 +808,7 @@ export class Simulation {
       tune_preemptions: 0,
       tune_alloc_fail: 0,
       tune_pressure: 0,
+      serve_gaps: [],
     };
     this.groups[gid] = g;
     for (const i of members) this.gpus[i].group = gid;
@@ -1784,8 +1790,7 @@ export class Simulation {
     o.committed[index] = gid;
     x.context.push(symbol);
     x.committed += 1;
-    this.metrics.produced_raw = (this.metrics.produced_raw ?? this.metrics.produced ?? 0) + 1;
-    this.metrics.produced = Math.max(0, this.metrics.produced_raw - (this.metrics.discarded ?? 0));
+    this.metrics.produced_raw = (this.metrics.produced_raw ?? 0) + 1;
     if (g.members.length > 1 && g.precision === 'base') {
       this.metrics.tp_base_toys = (this.metrics.tp_base_toys ?? 0) + 1;
     }
@@ -1793,8 +1798,10 @@ export class Simulation {
       o.first_produced = this.now;
       this.metrics.serve_first.push(this.now - o.accepted);
     }
+    // Defer committing TPOT gap until deliver() verifies the gift was not discarded!
     if (o.last_produced !== undefined && o.last_produced_attempt === x.attempt) {
-      this.metrics.serve_gaps.push(this.now - o.last_produced);
+      if (!o.pending_gaps) o.pending_gaps = [];
+      o.pending_gaps.push({ giftId: gid, gap: this.now - o.last_produced, groupId: g.id });
     }
     o.last_produced = this.now;
     o.last_produced_attempt = x.attempt;
@@ -1919,7 +1926,23 @@ export class Simulation {
     if (o.delivered[gift.index]) return;
     gift.status = 'DELIVERED';
     o.delivered[gift.index] = gift.id;
+    // Strictly monotonic useful-output counter (never retroactively decremented by later discards!)
+    this.metrics.produced = (this.metrics.produced ?? 0) + 1;
     this.metrics.quality[gift.quality] += 1;
+    // Commit deferred serve-side TPOT gap now that this output is verified delivered (not discarded)
+    if (o.pending_gaps && o.pending_gaps.length > 0) {
+      const idx = o.pending_gaps.findIndex((pg) => pg.giftId === gift.id);
+      if (idx !== -1) {
+        const [entry] = o.pending_gaps.splice(idx, 1);
+        this.metrics.serve_gaps.push(entry.gap);
+        const grp = this.groups[entry.groupId];
+        if (grp) {
+          if (!grp.serve_gaps) grp.serve_gaps = [];
+          grp.serve_gaps.push(entry.gap);
+          if (grp.serve_gaps.length > 40) grp.serve_gaps = grp.serve_gaps.slice(-40);
+        }
+      }
+    }
     if (o.first === null) {
       o.first = this.now;
       this.metrics.first.push(this.now - o.accepted!);
@@ -3058,8 +3081,8 @@ export class Simulation {
     const avgPages = Math.max(1, Math.ceil((this.bound + 1) / b));
     const safeBounded = Math.max(1, Math.floor(kvPages / worstPages));
     const pressure = g.tune_pressure ?? 0;
-    const recentSrc = this.metrics.serve_gaps.length > 0 ? this.metrics.serve_gaps : this.metrics.gaps;
-    const recentGaps = recentSrc.slice(-30);
+    // Localize TPOT feedback strictly to this GPU group so one slow replica never throttles healthy replicas!
+    const recentGaps = (g.serve_gaps ?? []).slice(-30);
     const gap95 = recentGaps.length >= 5 ? p95(recentGaps) : null;
     const queueDepth = this.pending.length;
     const busyDemand = this.is_storm || queueDepth >= 4 || this.rate >= 0.34;
@@ -3126,8 +3149,8 @@ export class Simulation {
     const cozyDiffs: string[] = [];
     const techDiffs: string[] = [];
     const pressure = g.tune_pressure ?? 0;
-    const recentSrc = this.metrics.serve_gaps.length > 0 ? this.metrics.serve_gaps : this.metrics.gaps;
-    const recentGaps = recentSrc.slice(-30);
+    // Localize TPOT feedback strictly to this GPU group so one slow replica never throttles healthy replicas!
+    const recentGaps = (g.serve_gaps ?? []).slice(-30);
     const gap95 = recentGaps.length >= 5 ? p95(recentGaps) : null;
     const queueDepth = this.pending.length;
 
@@ -3679,7 +3702,7 @@ export class Simulation {
     }
     obj.metrics.produced_raw ??= obj.metrics.produced ?? obj.ids.gift ?? 0;
     obj.metrics.discarded ??= Object.values(obj.gifts ?? {}).filter((g: any) => g.status === 'DISCARDED').length;
-    obj.metrics.produced = Math.max(0, obj.metrics.produced_raw - obj.metrics.discarded);
+    obj.metrics.produced ??= Object.values(obj.gifts ?? {}).filter((g: any) => g.status === 'DELIVERED').length;
     obj.metrics.rollouts_rolling_caught ??= 0;
     obj.metrics.serve_first ??= [];
     obj.metrics.serve_gaps ??= [];
