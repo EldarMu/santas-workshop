@@ -494,23 +494,88 @@ export class Factory {
           this.rod(proto, [-0.10, sign * 0.045, 0.28], [0.12, sign * 0.06, 0.30], 0.009, 'wood_light', { metal: false, castShadow: false });
         }
       } else {
-        // Rocking horse: carved wood body, arched neck, head, red velvet saddle, 4 angled legs, twin curved pine rockers!
-        this.sphere(proto, [0, 0, 0.20], [0.15, 0.065, 0.07], 'wood_light', { tex: 'wood', small: true });
-        this.sphere(proto, [0.13, 0, 0.30], [0.045, 0.05, 0.11], 'wood_light', { tex: 'wood', small: true });
-        this.sphere(proto, [0.17, -0.01, 0.38], [0.09, 0.05, 0.05], 'wood_light', { tex: 'wood', small: true });
-        this.box(proto, [0.005, 0, 0.263], [0.10, 0.16, 0.025], 'red', { tex: 'fabric' });
-        for (const x of [-0.1, 0.1]) {
-          for (const sign of [-1, 1]) {
-            this.rod(proto, [x, sign * 0.04, 0.20], [x - 0.02, sign * 0.065, 0.045], 0.018, 'wood', { metal: false });
-          }
-        }
+        // Handcrafted wooden rocking horse: smooth carved barrel torso, arched neck, contoured muzzle & ears,
+        // chestnut mane & tail, draped crimson saddle with gold trim, 4 splayed legs & twin curved pine rockers!
+        const maple = '#d29c64';
+        const maneCol = '#5c311c';
+        // Smooth horizontal barrel torso (no pinched sphere poles!) + rounded chest & rump caps
+        const torso = this.cylinder(proto, [0, 0, 0.215], 0.056, 0.175, maple, { segs: 14 });
+        setHpr(torso, 0, 0, 90);
+        this.sphere(proto, [0.088, 0, 0.218], [0.056, 0.055, 0.056], maple, { small: true });
+        this.sphere(proto, [-0.088, 0, 0.215], [0.058, 0.055, 0.055], maple, { small: true });
+
+        // Arched tapered neck (two overlapping smooth segments for graceful curve)
+        this.rod(proto, [0.088, 0, 0.232], [0.142, 0, 0.348], 0.042, maple, { metal: false });
+        this.sphere(proto, [0.142, 0, 0.354], [0.044, 0.039, 0.044], maple, { small: true });
+
+        // Contoured horse head: cranium + angled tapered snout + soft cream muzzle + perky ears + glossy dark eyes
+        this.rod(proto, [0.144, 0, 0.360], [0.222, 0, 0.326], 0.034, maple, { metal: false });
+        this.sphere(proto, [0.228, 0, 0.322], [0.030, 0.026, 0.026], '#edd6b8', { small: true }); // soft muzzle
         for (const sign of [-1, 1]) {
-          for (let i = 0; i < 7; i++) {
-            const x = -0.20 + i * 0.065;
-            const nx = x + 0.065;
-            this.rod(proto, [x, sign * 0.085, 0.035 + x * x], [nx, sign * 0.085, 0.035 + nx * nx], 0.015, 'pine', { metal: false });
-          }
+          // Pointed wooden ears
+          this.rod(proto, [0.125, sign * 0.024, 0.382], [0.132, sign * 0.032, 0.422], 0.013, maple, { metal: false });
+          this.sphere(proto, [0.132, sign * 0.032, 0.422], 0.010, maple, { small: true });
+          // Glossy dark button eyes
+          this.sphere(proto, [0.172, sign * 0.033, 0.358], 0.010, '#181414', { metal: true, small: true, castShadow: false });
+          // Tiny brass neck handle pegs for child rider
+          this.rod(proto, [0.120, sign * 0.036, 0.338], [0.120, sign * 0.068, 0.338], 0.008, 'gold', { metal: true, castShadow: false });
+          this.sphere(proto, [0.120, sign * 0.070, 0.338], 0.011, 'gold', { metal: true, small: true, castShadow: false });
         }
+        // Chestnut carved flowing mane tufts along neck crest
+        const manePts: [number, number, number][] = [
+          [0.118, 0.386, 0.021],
+          [0.098, 0.354, 0.023],
+          [0.084, 0.318, 0.023],
+          [0.072, 0.282, 0.022],
+          [0.060, 0.252, 0.019],
+        ];
+        for (const [mx, mz, mr] of manePts) {
+          this.sphere(proto, [mx, 0, mz], [mr * 1.15, mr * 0.65, mr * 1.1], maneCol, { small: true });
+        }
+        // Curved flowing chestnut tail sweeping down behind the rump
+        this.rod(proto, [-0.135, 0, 0.228], [-0.184, 0, 0.194], 0.021, maneCol, { metal: false });
+        this.rod(proto, [-0.184, 0, 0.194], [-0.206, 0, 0.132], 0.018, maneCol, { metal: false });
+        this.sphere(proto, [-0.206, 0, 0.130], [0.018, 0.016, 0.022], maneCol, { small: true });
+
+        // Draped crimson velvet saddle: contoured rounded cloth + front pommel + back cantle + gold trim & bridle!
+        const pad = this.cylinder(proto, [-0.004, 0, 0.218], 0.062, 0.115, 'red', { tex: 'fabric', segs: 14 });
+        setHpr(pad, 0, 0, 90);
+        this.sphere(proto, [0.044, 0, 0.275], [0.022, 0.044, 0.020], 'red', { tex: 'fabric', small: true }); // front pommel
+        this.sphere(proto, [-0.052, 0, 0.276], [0.024, 0.046, 0.022], 'red', { tex: 'fabric', small: true }); // rear cantle
+        const trim = this.cylinder(proto, [-0.004, 0, 0.218], 0.0635, 0.016, 'gold', { metal: true, segs: 14, castShadow: false });
+        setHpr(trim, 0, 0, 90);
+        // Leather bridle strap around muzzle & reins back to pommel
+        for (const sign of [-1, 1]) {
+          this.rod(proto, [0.208, sign * 0.028, 0.332], [0.050, sign * 0.040, 0.275], 0.0055, 'wood_dark', { metal: false, castShadow: false });
+        }
+
+        // Four sturdy splayed wooden legs connecting torso to twin rockers
+        const legPairs: [[number, number, number], [number, number, number]][] = [
+          [[0.075, 0.036, 0.185], [0.132, 0.078, 0.052]],
+          [[0.075, -0.036, 0.185], [0.132, -0.078, 0.052]],
+          [[-0.075, 0.036, 0.185], [-0.135, 0.078, 0.052]],
+          [[-0.075, -0.036, 0.185], [-0.135, -0.078, 0.052]],
+        ];
+        for (const [p0, p1] of legPairs) {
+          this.rod(proto, p0, p1, 0.017, 'wood', { metal: false });
+        }
+
+        // Twin smooth curved forest-pine rockers with upturned rounded tips + wooden cross-bars
+        const rockerZ = (x: number) => 0.026 + x * x * 1.15;
+        for (const sign of [-1, 1]) {
+          const ry = sign * 0.082;
+          const segs = 10;
+          for (let i = 0; i < segs; i++) {
+            const x0 = -0.235 + (i / segs) * 0.47;
+            const x1 = -0.235 + ((i + 1) / segs) * 0.47;
+            this.rod(proto, [x0, ry, rockerZ(x0)], [x1, ry, rockerZ(x1)], 0.014, 'pine', { metal: false });
+          }
+          this.sphere(proto, [-0.235, ry, rockerZ(-0.235)], 0.015, 'pine', { small: true });
+          this.sphere(proto, [0.235, ry, rockerZ(0.235)], 0.015, 'pine', { small: true });
+        }
+        // Front & rear rocker cross-bars joining left & right runners
+        this.rod(proto, [-0.135, -0.082, rockerZ(-0.135)], [-0.135, 0.082, rockerZ(-0.135)], 0.012, 'wood_dark', { metal: false, castShadow: false });
+        this.rod(proto, [0.132, -0.082, rockerZ(0.132)], [0.132, 0.082, rockerZ(0.132)], 0.012, 'wood_dark', { metal: false, castShadow: false });
       }
       mergeStaticGroup(proto);
       this.toyProtos.set(s, proto);

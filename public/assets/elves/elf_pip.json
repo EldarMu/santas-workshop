@@ -4,7 +4,7 @@
   "cadence_mult": 1.12,
   "layers": 14,
   "boneCount": 48,
-  "totalFrames": 264,
+  "totalFrames": 304,
   "baseShades": [
     "#734529",
     "#f3cab0",
@@ -103,6 +103,14 @@
     "work": {
       "start": 240,
       "count": 24
+    },
+    "pickup": {
+      "start": 264,
+      "count": 24
+    },
+    "receive": {
+      "start": 288,
+      "count": 16
     }
   }
 }

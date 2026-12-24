@@ -6,7 +6,7 @@ import * as glossary from './sim/glossary';
 import type { Simulation } from './sim/simulation';
 
 const SFX_SPEC: Record<string, { file: string; vol: number; cooldown: number }> = {
-  coin: { file: 'sfx_coin.mp3', vol: 0.42, cooldown: 0.14 },
+  coin: { file: 'sfx_coin.mp3', vol: 0.21, cooldown: 0.14 },
   click: { file: 'sfx_click.mp3', vol: 0.34, cooldown: 0.04 },
   stamp: { file: 'sfx_stamp.mp3', vol: 0.16, cooldown: 0.22 },
   research: { file: 'sfx_research.mp3', vol: 0.50, cooldown: 0.40 },

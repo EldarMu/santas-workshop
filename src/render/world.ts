@@ -35,6 +35,166 @@ export interface LoadedModels {
 
 const BAYS: Record<SiteKey, number> = { player: 0, vixen: -4, snowglobe: 4 };
 
+const _patienceSpriteMats: Partial<Record<'warn' | 'crit', THREE.SpriteMaterial>> = {};
+
+/** Crisp emoji-like patience badges (concerned amber vs frustrated crimson) readable from any zoom! */
+function getPatienceSpriteMaterial(kind: 'warn' | 'crit'): THREE.SpriteMaterial {
+  if (_patienceSpriteMats[kind]) return _patienceSpriteMats[kind]!;
+  const size = 128;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d')!;
+  ctx.clearRect(0, 0, size, size);
+
+  const cx = 64;
+  const cy = 66;
+  const r = 46;
+
+  // Soft outer drop halo for legibility against bright gifts / wood floor
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r + 6, 0, Math.PI * 2);
+  ctx.fillStyle = kind === 'crit' ? 'rgba(130, 12, 10, 0.36)' : 'rgba(90, 52, 8, 0.30)';
+  ctx.fill();
+  ctx.restore();
+
+  // Main face disc with warm 3D radial shading
+  const grad = ctx.createRadialGradient(cx - 14, cy - 18, 6, cx, cy, r);
+  if (kind === 'warn') {
+    grad.addColorStop(0, '#fff29c');
+    grad.addColorStop(0.55, '#f6be34');
+    grad.addColorStop(1, '#d48814');
+  } else {
+    grad.addColorStop(0, '#ff8668');
+    grad.addColorStop(0.52, '#e33229');
+    grad.addColorStop(1, '#9c1414');
+  }
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = kind === 'warn' ? '#4f2c08' : '#4a0909';
+  ctx.stroke();
+
+  // Subtle top glossy highlight
+  ctx.beginPath();
+  ctx.ellipse(cx - 10, cy - 26, 20, 9, -0.25, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.28)';
+  ctx.fill();
+
+  const inkCol = kind === 'warn' ? '#3b2108' : '#330606';
+  ctx.strokeStyle = inkCol;
+  ctx.fillStyle = inkCol;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (kind === 'warn') {
+    // Concerned / worried face: upturned outer brows (/ \), wide oval eyes with catchlights, worried frown, blue sweat drop
+    ctx.lineWidth = 6.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 26, cy - 14);
+    ctx.quadraticCurveTo(cx - 17, cy - 23, cx - 8, cy - 20);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx + 26, cy - 14);
+    ctx.quadraticCurveTo(cx + 17, cy - 23, cx + 8, cy - 20);
+    ctx.stroke();
+
+    // Wide worried eyes
+    for (const sx of [-16, 16]) {
+      ctx.beginPath();
+      ctx.ellipse(cx + sx, cy - 3, 6.2, 8.0, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(cx + sx - 2, cy - 6, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = inkCol;
+    }
+
+    // Gently downturned concerned mouth
+    ctx.lineWidth = 6.2;
+    ctx.beginPath();
+    ctx.arc(cx, cy + 31, 15, Math.PI * 1.18, Math.PI * 1.82);
+    ctx.stroke();
+
+    // Pale sky-blue worried sweat droplet on upper-right temple
+    ctx.beginPath();
+    ctx.moveTo(cx + 35, cy - 39);
+    ctx.quadraticCurveTo(cx + 46, cy - 21, cx + 35, cy - 14);
+    ctx.quadraticCurveTo(cx + 24, cy - 21, cx + 35, cy - 39);
+    ctx.closePath();
+    ctx.fillStyle = '#7bd3ff';
+    ctx.fill();
+    ctx.lineWidth = 3.2;
+    ctx.strokeStyle = '#1b557a';
+    ctx.stroke();
+  } else {
+    // Frustrated / angry face: steep furrowed V-brows (\ /), narrowed intense eyes, tight grimacing frown, golden frustration mark!
+    ctx.lineWidth = 7.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 28, cy - 22);
+    ctx.lineTo(cx - 6, cy - 11);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx + 28, cy - 22);
+    ctx.lineTo(cx + 6, cy - 11);
+    ctx.stroke();
+
+    // Narrowed angry eyes tucked beneath furrowed brows
+    for (const sx of [-16, 16]) {
+      ctx.beginPath();
+      ctx.ellipse(cx + sx, cy - 1, 6.8, 5.8, sx < 0 ? 0.18 : -0.18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff3e8';
+      ctx.beginPath();
+      ctx.arc(cx + sx - 1.5, cy - 2.6, 2.0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = inkCol;
+    }
+
+    // Frustrated downturned grimace mouth (tight clench curve)
+    ctx.lineWidth = 6.8;
+    ctx.beginPath();
+    ctx.moveTo(cx - 18, cy + 24);
+    ctx.quadraticCurveTo(cx, cy + 11, cx + 18, cy + 24);
+    ctx.stroke();
+
+    // Crisp bright-gold frustration anger cross-spark on upper-right edge (instant readability!)
+    const vx = cx + 36;
+    const vy = cy - 35;
+    ctx.lineWidth = 5.5;
+    ctx.strokeStyle = '#4a0909';
+    for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      ctx.beginPath();
+      ctx.moveTo(vx + dx * 3, vy + dy * 11);
+      ctx.quadraticCurveTo(vx + dx * 4, vy + dy * 4, vx + dx * 11, vy + dy * 3);
+      ctx.stroke();
+    }
+    ctx.lineWidth = 3.0;
+    ctx.strokeStyle = '#ffe359';
+    for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      ctx.beginPath();
+      ctx.moveTo(vx + dx * 3, vy + dy * 11);
+      ctx.quadraticCurveTo(vx + dx * 4, vy + dy * 4, vx + dx * 11, vy + dy * 3);
+      ctx.stroke();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  const mat = new THREE.SpriteMaterial({
+    map: tex,
+    transparent: true,
+    depthWrite: false,
+  });
+  _patienceSpriteMats[kind] = mat;
+  return mat;
+}
+
 const CHART_DEFS: Array<[string, keyof SiteStats, string, string]> = [
   ['FIRST PRESENT · P95', 'serve_first_p95', 's', 'pine'],
   ['BETWEEN PRESENTS · P95', 'gap_p95', 's', 'blue'],
@@ -173,7 +333,18 @@ class WorkshopSite {
   snowglobeFlakes: THREE.Mesh[] = [];
   laneRoot: THREE.Group;
   carrierMeshes = new Map<string, THREE.Group>();
-  sleds = new Map<string, { root: THREE.Group; sig: string; pip: THREE.Mesh; pipState: string | null }>();
+  sleds = new Map<
+    string,
+    {
+      root: THREE.Group;
+      sig: string;
+      pip: THREE.Sprite;
+      pipState: 'warn' | 'crit' | null;
+      pickupGift: THREE.Group | null;
+      pickupGiftId: string | null;
+    }
+  >();
+  private hearthFlames: Array<{ mesh: THREE.Mesh; bx: number; by: number; bz: number; sx: number; sz: number; speed: number; phase: number }> = [];
   activeDoors = new Set<string>();
   wallCharts: WallChartCanvas[] = [];
   lastChartSig = '';
@@ -230,6 +401,42 @@ class WorkshopSite {
     // 2) Cloned baked handcrafted interior decor + office furniture + master dies (0 extra VRAM!)
     const interiorClone = models.workshopInterior.clone(true);
     this.productionRoot.add(interiorClone);
+
+    // 2b) Live layered flickering hearth fire inside Santa's Office fireplace (-13.45, 7.32, facing East +90°)
+    const fireRoot = new THREE.Group();
+    fireRoot.position.set(-13.45, 7.32, 0);
+    setHpr(fireRoot, 90);
+    this.productionRoot.add(fireRoot);
+    const flameGeo = cachedLatheGeom(
+      [
+        [0.0, 0.0],
+        [0.055, 0.03],
+        [0.072, 0.11],
+        [0.054, 0.22],
+        [0.025, 0.34],
+        [0.0, 0.43],
+      ],
+      10,
+    );
+    const flameSpecs: Array<[number, number, number, number, number, string, number, number]> = [
+      // [x, y, z, scaleXY, scaleZ, color, speed, phase]
+      [-0.22, -0.28, 0.20, 0.85, 0.72, '#e84410', 6.4, 0.3],
+      [0.21, -0.28, 0.20, 0.82, 0.68, '#eb4c12', 7.1, 1.9],
+      [0.0, -0.27, 0.22, 1.18, 1.05, '#f25814', 5.8, 0.9],
+      [-0.10, -0.29, 0.22, 0.88, 0.86, '#ff8a18', 8.2, 2.7],
+      [0.11, -0.29, 0.22, 0.86, 0.82, '#ff941c', 7.6, 4.1],
+      [-0.03, -0.30, 0.21, 0.62, 0.66, '#ffd54a', 9.4, 1.2],
+      [0.05, -0.30, 0.21, 0.56, 0.60, '#ffe875', 10.1, 3.5],
+    ];
+    for (const [fx, fy, fz, sx, sz, col, speed, phase] of flameSpecs) {
+      const m = new THREE.Mesh(flameGeo, getStorybookMaterial({ color: col, glow: true }));
+      m.position.set(fx, fy, fz);
+      m.scale.set(sx, sx * 0.72, sz);
+      m.castShadow = false;
+      m.receiveShadow = false;
+      fireRoot.add(m);
+      this.hearthFlames.push({ mesh: m, bx: fx, by: fy, bz: fz, sx, sz, speed, phase });
+    }
 
     // 3) Cloned baked site exterior (always visible, even in village roof LOD!)
     const extClone = (key === 'player' ? models.siteExtPlayer : models.siteExtRival).clone(true);
@@ -753,20 +960,65 @@ class WorkshopSite {
         !walking &&
         o.status === 'WAITING' &&
         (rem < 85 || (Boolean(o.at_collection) && o.delivered.some(Boolean) && o.last !== null && t - o.last > 4.5));
-      const clip: ElfClipName = walking ? 'tow' : tapping ? 'tapping' : rem < 45 ? 'worried' : 'idle';
       const archKey: ElfArchetypeKey = (['pip', 'tink', 'barnaby'] as const)[(o.number + this.castOffset) % 3];
-      const animT = walking ? t * Math.pow(sim.visitorSpeed / L.WALK_SPEED, 0.55) : t;
-      elves.pushElf(archKey, wx, wy, wz, hdg, 1.0, clip, animT, Math.floor(o.number / 3) + 100 + this.castOffset);
 
-      // Pull sled + patience pip
+      // Check active gift pickup from collection shelf -> sled (exact 1:1 with game/people.py:108-121!)
+      const pGift = o.pickup_gift ? sim.gifts[o.pickup_gift] : null;
+      const collectingNow = Boolean(pGift && pGift.status === 'COLLECTING');
+      const courierHandingOff =
+        o.status.startsWith('EXITING') &&
+        o.delivered.some(Boolean) &&
+        o.exit_end !== undefined &&
+        o.exit_end - t < 0.8;
+
+      let elfWx = wx;
+      let elfWy = wy;
+      let elfHdg = hdg;
+      let clip: ElfClipName = walking ? 'tow' : tapping ? 'tapping' : rem < 45 ? 'worried' : 'idle';
+      let explicitPhase: number | undefined;
+
+      if (collectingNow && pGift) {
+        const p = Math.max(0, Math.min(1, (t - (pGift.pickup_start ?? t)) / L.PICKUP_SECONDS));
+        const q = p * p * (3 - 2 * p);
+        const j = pGift.index;
+        const hRad = (hdg * Math.PI) / 180;
+        const shiftY = q * (0.12 + j * 0.27);
+        elfWx = wx - Math.sin(hRad) * shiftY;
+        elfWy = wy + Math.cos(hRad) * shiftY;
+        elfHdg = hdg + q * 180;
+        clip = 'pickup';
+        explicitPhase = p;
+      } else if (courierHandingOff) {
+        clip = 'receive';
+      }
+
+      const animT = walking ? t * Math.pow(sim.visitorSpeed / L.WALK_SPEED, 0.55) : t;
+      elves.pushElf(
+        archKey,
+        elfWx,
+        elfWy,
+        wz,
+        elfHdg,
+        1.0,
+        clip,
+        animT,
+        Math.floor(o.number / 3) + 100 + this.castOffset,
+        'none',
+        explicitPhase,
+      );
+
+      // Pull sled + expressive emoji patience badge + live pickup gift arc
       const sig = o.delivered.map((g) => g ?? '').join(',');
       if (!sledRec) {
         const root = new THREE.Group();
         this.root.add(root);
-        const pip = this.f.sphere(root, [0, 0, 1.44], 0.075, 'gold', { glow: true, small: true, castShadow: false });
+        const pip = new THREE.Sprite(getPatienceSpriteMaterial('warn'));
+        pip.position.set(0, 0, 1.56);
+        pip.scale.set(0.34, 0.34, 1);
         pip.visible = false;
+        root.add(pip);
         this.registerPick(root, 'customer', o.id, `Inspect customer #${o.number} and their sled`, [0, 0, 0.6, 0.35, 0.35, 0.68]);
-        sledRec = { root, sig: '\0', pip, pipState: null };
+        sledRec = { root, sig: '\0', pip, pipState: null, pickupGift: null, pickupGiftId: null };
         this.sleds.set(o.id, sledRec);
       }
       sledRec.root.visible = true;
@@ -775,21 +1027,50 @@ class WorkshopSite {
       if (sledRec.sig !== sig) {
         sledRec.sig = sig;
         for (const ch of sledRec.root.children.slice()) {
-          if (ch !== sledRec.pip && !(ch instanceof THREE.Mesh && !ch.material.visible)) sledRec.root.remove(ch);
+          if (ch !== sledRec.pip && ch !== sledRec.pickupGift && !(ch instanceof THREE.Mesh && !ch.material.visible)) {
+            sledRec.root.remove(ch);
+          }
         }
         sledRec.root.add(this.buildSledMesh(sim, o.delivered));
       }
 
-      const pState = o.status === 'WAITING' && rem < 20 ? 'crit' : o.status === 'WAITING' && rem < 42 ? 'warn' : null;
+      // Live wrapped gift arcing in the customer elf's hands from collection shelf onto their sled
+      if (collectingNow && pGift) {
+        if (sledRec.pickupGiftId !== pGift.id) {
+          if (sledRec.pickupGift) sledRec.root.remove(sledRec.pickupGift);
+          sledRec.pickupGift = this.f.wrappedGift(sledRec.root, pGift.quality, pGift.symbol);
+          sledRec.pickupGiftId = pGift.id;
+        }
+        if (sledRec.pickupGift) {
+          const p = Math.max(0, Math.min(1, (t - (pGift.pickup_start ?? t)) / L.PICKUP_SECONDS));
+          const q = p * p * (3 - 2 * p);
+          const j = pGift.index;
+          sledRec.pickupGift.position.set(
+            Math.sin(p * Math.PI) * 0.29,
+            -0.30 * (1 - q) + (0.37 + j * 0.27) * q,
+            0.636 * (1 - q) + 0.23 * q + Math.sin(p * Math.PI) * 0.14,
+          );
+          setHpr(sledRec.pickupGift, q * 180);
+        }
+      } else if (sledRec.pickupGift) {
+        sledRec.root.remove(sledRec.pickupGift);
+        sledRec.pickupGift = null;
+        sledRec.pickupGiftId = null;
+      }
+
+      const pState: 'warn' | 'crit' | null =
+        o.status === 'WAITING' && rem < 20 ? 'crit' : o.status === 'WAITING' && rem < 42 ? 'warn' : null;
       if (pState) {
         sledRec.pip.visible = true;
         if (pState !== sledRec.pipState) {
           sledRec.pipState = pState;
-          sledRec.pip.material = getStorybookMaterial({ color: pState === 'crit' ? 'red' : 'gold', glow: true });
+          sledRec.pip.material = getPatienceSpriteMaterial(pState);
         }
-        const pulse = 1 + (pState === 'crit' ? 0.22 * Math.sin(t * 7) : 0.10 * Math.sin(t * 3.5));
-        sledRec.pip.scale.setScalar(0.068 * pulse);
-        sledRec.pip.position.z = 1.44 + 0.03 * Math.sin(t * 4.5);
+        const pulse = 1 + (pState === 'crit' ? 0.14 * Math.sin(t * 8.5) : 0.07 * Math.sin(t * 3.8));
+        const sc = (pState === 'crit' ? 0.39 : 0.34) * pulse;
+        sledRec.pip.scale.set(sc, sc, 1);
+        const shakeX = pState === 'crit' ? Math.sin(t * 24) * 0.025 : 0;
+        sledRec.pip.position.set(shakeX, 0, 1.58 + 0.035 * Math.sin(t * 4.5));
       } else {
         sledRec.pip.visible = false;
         sledRec.pipState = null;
@@ -808,6 +1089,19 @@ class WorkshopSite {
     // Interior updates (only when factory interior is visible!)
     this.building.update(headingDeg, focusLocal, wallMode, this.activeDoors, dt);
     if (this.worldGlobe) this.worldGlobe.rotation.z = t * 0.22;
+    // Animate crackling layered flames in Santa's Office fireplace
+    for (const fl of this.hearthFlames) {
+      const f1 = Math.sin(nowSec * fl.speed + fl.phase);
+      const f2 = Math.cos(nowSec * (fl.speed * 1.37) + fl.phase * 1.9);
+      fl.mesh.scale.set(
+        fl.sx * (1 + 0.12 * f2),
+        fl.sx * 0.72 * (1 + 0.10 * f1),
+        fl.sz * (1 + 0.24 * f1 + 0.09 * f2),
+      );
+      fl.mesh.rotation.x = 0.09 * f2;
+      fl.mesh.rotation.y = 0.12 * f1;
+      fl.mesh.position.x = fl.bx + 0.012 * f2;
+    }
 
     const detailClose = film < 40;
     for (let i = 0; i < 8; i++) {
@@ -1010,6 +1304,7 @@ export class NorthPoleWorld {
   private lastCalendarSig = '';
   private bayLabels = new Map<SiteKey, { name: { setText: (s: string) => void }; count: { setText: (s: string) => void } }>();
   private bayStacks = new Map<SiteKey, THREE.Group>();
+  private bayHeldGifts = new Map<SiteKey, THREE.Group>();
   private bayCounts: Record<SiteKey, number> = { player: -1, vixen: -1, snowglobe: -1 };
   private mapBanners: THREE.Group[] = [];
   private playerBannerTitle: { setText: (s: string) => void } | null = null;
@@ -1410,8 +1705,36 @@ export class NorthPoleWorld {
       const recElves: ElfArchetypeKey[] = ['barnaby', 'pip', 'tink'];
       for (let i = 0; i < 3; i++) {
         const k = bayKeys[i];
+        const s = season.factories[k];
         const st = season.stats(k);
-        this.elves.pushElf(recElves[i], BAYS[k] - 0.45, -41.4, 0, 180, 1.0, bad > 3 ? 'worried' : 'idle', t, 29 + i);
+        // Receiving-bay collector elf animation (matching game/village.py:423-428!):
+        // Turns from arriving courier toward the receiving table holding a wrapped gift whenever a delivery arrives!
+        const last = s.shipping_log.length > 0 ? s.shipping_log[s.shipping_log.length - 1] : null;
+        const recent = Boolean(last && s.now - last.at < 2.0);
+        const q = recent ? Math.max(0, Math.min(1, (s.now - last!.at) / 2.0)) : 0;
+        const ex = BAYS[k] - 0.45;
+        const ey = -41.4 + q * 0.20;
+        const eHdg = recent ? q * 180 : 0;
+        const eClip: ElfClipName = recent ? 'receive' : bad > 3 ? 'worried' : 'idle';
+        this.elves.pushElf(recElves[i], ex, ey, 0, eHdg, 1.0, eClip, t, 29 + i);
+
+        let held = this.bayHeldGifts.get(k);
+        if (!held && this.santaYardGroup) {
+          held = this.f.wrappedGift(this.santaYardGroup, 4, i);
+          held.scale.setScalar(0.82);
+          held.visible = false;
+          this.bayHeldGifts.set(k, held);
+        }
+        if (held) {
+          const showHeld = recent && q < 0.72;
+          held.visible = showHeld;
+          if (showHeld) {
+            const hRad = (eHdg * Math.PI) / 180;
+            // Position held gift cleanly in front of elf's outstretched hands (local y = -0.26, z = 0.66)
+            held.position.set(ex + Math.sin(hRad) * 0.26, ey - Math.cos(hRad) * 0.26, 0.66 + Math.sin(q * Math.PI) * 0.06);
+            setHpr(held, eHdg);
+          }
+        }
         if (this.bayCounts[k] !== st.delivered) {
           this.bayCounts[k] = st.delivered;
           this.bayLabels.get(k)?.count.setText(`${st.delivered} TOYS`);

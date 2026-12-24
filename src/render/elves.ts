@@ -12,7 +12,7 @@ import { hexToRgb } from './palette';
 import { sharedLightUniforms } from './lighting';
 
 export type ElfArchetypeKey = 'barnaby' | 'pip' | 'tink';
-export type ElfClipName = 'walk' | 'tow' | 'carry' | 'idle' | 'worried' | 'tapping' | 'writing' | 'work';
+export type ElfClipName = 'walk' | 'tow' | 'carry' | 'idle' | 'worried' | 'tapping' | 'writing' | 'work' | 'pickup' | 'receive';
 export type ElfHeldProp = 'none' | 'quill' | 'disk' | 'wrench' | 'gift';
 
 const HAIR = ['#ab4b2c', '#422a24', '#daa056', '#643830', '#e8d8ba', '#292632'];
@@ -450,6 +450,7 @@ export class ElfFleet {
     timeSec: number,
     number: number,
     heldProp: ElfHeldProp = 'none',
+    explicitPhase?: number,
   ): void {
     const batch = this.batches.get(key);
     if (!batch || batch.count >= MAX_INSTANCES) return;
@@ -494,13 +495,19 @@ export class ElfFleet {
     }
 
     const cinfo = batch.meta.clips[clip] ?? batch.meta.clips.idle;
-    const t = timeSec + ((number * 0.719) % 19);
-    const speed =
-      clip === 'walk' || clip === 'tow' || clip === 'carry'
-        ? (8.8 * batch.meta.cadence_mult) / (Math.PI * 2)
-        : 0.45;
-    const phase = ((t * speed) % 1 + 1) % 1;
-    const f0 = Math.round(phase * cinfo.count) % cinfo.count;
+    let f0: number;
+    if (explicitPhase !== undefined) {
+      const clamped = Math.max(0, Math.min(1, explicitPhase));
+      f0 = Math.min(cinfo.count - 1, Math.round(clamped * (cinfo.count - 1)));
+    } else {
+      const t = timeSec + ((number * 0.719) % 19);
+      const speed =
+        clip === 'walk' || clip === 'tow' || clip === 'carry'
+          ? (8.8 * batch.meta.cadence_mult) / (Math.PI * 2)
+          : 0.45;
+      const phase = ((t * speed) % 1 + 1) % 1;
+      f0 = Math.round(phase * cinfo.count) % cinfo.count;
+    }
 
     const base = idx * 4;
     batch.animArray[base + 0] = cinfo.start + f0;
