@@ -166,12 +166,23 @@ export class WorkshopUI {
   private modalBackdrop: HTMLElement;
   private modalBox: HTMLElement;
   private lastRefresh = 0;
+  private pointerDownInInspector = false;
+  private isPeriodicRefresh = false;
+  private lastPanelHtmlSig = '';
 
   constructor(host: UIHost) {
     this.host = host;
     this.inspectorEl = document.getElementById('inspector-panel')!;
     this.modalBackdrop = document.getElementById('modal-backdrop')!;
     this.modalBox = document.getElementById('modal-box')!;
+    this.inspectorEl.addEventListener('pointerdown', () => {
+      this.pointerDownInInspector = true;
+    });
+    const clearDown = () => {
+      this.pointerDownInInspector = false;
+    };
+    window.addEventListener('pointerup', clearDown);
+    window.addEventListener('pointercancel', clearDown);
     this.modalBackdrop.addEventListener('click', (e) => {
       if (e.target === this.modalBackdrop && this.kind !== 'start') {
         this.host.playClick();
@@ -198,6 +209,7 @@ export class WorkshopUI {
     this.siteKey = siteKey;
     this.readOnly = siteKey !== 'player';
     this.confirmUninstallGpu = null;
+    this.lastPanelHtmlSig = '';
     if (kind === 'guide' && data === 'start') this.guideReturn = 'start';
     else if (kind === 'guide') this.guideReturn = null;
     if (kind === 'assign') {
@@ -224,16 +236,23 @@ export class WorkshopUI {
     this.kind = null;
     this.data = null;
     this.confirmUninstallGpu = null;
+    this.lastPanelHtmlSig = '';
     this.inspectorEl.classList.add('hidden');
     this.modalBackdrop.classList.add('hidden');
   }
 
   update(nowSec: number): void {
     if (!this.kind || this.isModal()) return;
+    if (this.pointerDownInInspector) return;
     if (nowSec - this.lastRefresh < 0.65) return;
     this.lastRefresh = nowSec;
     if (this.kind === 'assign') return;
-    this.render(true);
+    this.isPeriodicRefresh = true;
+    try {
+      this.render(true);
+    } finally {
+      this.isPeriodicRefresh = false;
+    }
   }
 
   render(preserveScroll = false): void {
@@ -1371,7 +1390,12 @@ export class WorkshopUI {
       })
       .join('');
 
-    const el = this.setInspector(tech ? 'ENGINE & ROLLOUTS' : 'ENGINEERING & ROLLOUTS', 'research_tray', topHtml + modeHtml + itemsHtml);
+    const fullBody = topHtml + modeHtml + itemsHtml;
+    const panelTitle = tech ? 'ENGINE & ROLLOUTS' : 'ENGINEERING & ROLLOUTS';
+    const sig = `research|${panelTitle}|${fullBody}`;
+    if (this.isPeriodicRefresh && sig === this.lastPanelHtmlSig) return;
+    this.lastPanelHtmlSig = sig;
+    const el = this.setInspector(panelTitle, 'research_tray', fullBody);
     el.querySelectorAll<HTMLButtonElement>('[data-rollout]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.host.playClick();
