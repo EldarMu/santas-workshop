@@ -472,15 +472,27 @@ class WorkshopSite {
     this.buildWallCharts();
     f.textPlane(this.productionRoot, `${SITES[key].head.toUpperCase()} · HEAD ELF`, [-7.5, 4.715, 1.00], 2.02, 0.22, 'cream', null, 40);
 
-    // Spinning antique world globe seated atop exported brass pedestal in workshop_interior.glb
-    this.worldGlobe = new THREE.Group();
-    this.worldGlobe.position.set(-10.7, 6.5, 1.0);
-    setHpr(this.worldGlobe, 0, 0, 23.5);
-    this.productionRoot.add(this.worldGlobe);
-    const mer = f.ring(this.worldGlobe, [0, 0, 0], 0.34, 0.018, 'gold', { metal: true });
+    // Stationary tilted brass meridian cradle + independently spinning Earth globe (North Pole aligned with +Z!)
+    const globeCradle = new THREE.Group();
+    globeCradle.position.set(-10.7, 6.5, 1.02);
+    // Earth's real 23.5° axial tilt (stationary cradle & meridian ring NEVER rotate!)
+    globeCradle.rotation.set(0, (23.5 * Math.PI) / 180, -0.35, 'ZXY');
+    this.productionRoot.add(globeCradle);
+    const mer = f.ring(globeCradle, [0, 0, 0], 0.345, 0.015, 'gold', { metal: true });
     setHpr(mer, 0, 90, 0);
-    f.rod(this.worldGlobe, [0, 0, -0.34], [0, 0, 0.34], 0.014, 'gold', { metal: true, castShadow: false });
-    f.sphere(this.worldGlobe, [0, 0, 0], 0.305, '#ffffff', { tex: 'world_globe' });
+    f.rod(globeCradle, [0, 0, -0.345], [0, 0, 0.365], 0.012, 'gold', { metal: true, castShadow: false });
+    f.sphere(globeCradle, [0, 0, 0.375], 0.024, 'gold', { metal: true, small: true, castShadow: false });
+    f.sphere(globeCradle, [0, 0, -0.345], 0.022, 'gold', { metal: true, small: true, castShadow: false });
+
+    // ONLY this inner sphere spins around its tilted North-South Z axis!
+    this.worldGlobe = new THREE.Group();
+    globeCradle.add(this.worldGlobe);
+    const earthGeo = new THREE.SphereGeometry(0.31, 32, 20);
+    earthGeo.rotateX(Math.PI / 2); // Align SphereGeometry's Y-up texture poles cleanly with Z-up (+Z = North Pole!)
+    const earthMesh = new THREE.Mesh(earthGeo, getStorybookMaterial({ color: '#ffffff', tex: 'world_globe' }));
+    earthMesh.castShadow = true;
+    earthMesh.receiveShadow = true;
+    this.worldGlobe.add(earthMesh);
 
     // 6) Master Moulds pedestals & wall assignment board
     const modelKeys: ModelKey[] = ['small', 'medium', 'large'];
