@@ -471,9 +471,30 @@ export class CutawayBuilding {
         f.wishPiece(emb, (j + name.length) % 4, [0, -0.08, 0], 0.14, 'gold');
       }
       for (const sx of [x0 + 0.5, x1 - 0.5]) {
-        f.box(trim, [sx, y1 - 0.08, 2.24], [0.14, 0.05, 0.24], 'iron', { metal: true, castShadow: false });
-        f.rod(trim, [sx, y1 - 0.08, 2.25], [sx, y1 - 0.28, 2.25], 0.025, 'iron', { castShadow: false });
-        f.sphere(trim, [sx, y1 - 0.28, 2.10], [0.08, 0.08, 0.125], '#ffd478', { glow: true, small: true, castShadow: false });
+        // Victorian brass & frosted-glass wall sconce (stepped backplate, angled swan-neck arm, brass tulip crown & smooth glowing globe)
+        f.box(trim, [sx, y1 - 0.082, 2.24], [0.14, 0.036, 0.24], 'iron', { metal: true, castShadow: false });
+        f.box(trim, [sx, y1 - 0.100, 2.24], [0.095, 0.022, 0.17], 'gold', { metal: true, castShadow: false });
+        f.rod(trim, [sx, y1 - 0.105, 2.24], [sx, y1 - 0.24, 2.28], 0.017, 'gold', { castShadow: false });
+        f.rod(trim, [sx, y1 - 0.24, 2.28], [sx, y1 - 0.29, 2.22], 0.015, 'gold', { castShadow: false });
+        f.lathe(
+          trim,
+          [sx, y1 - 0.29, 2.155],
+          [
+            [0.092, 0.0],
+            [0.068, 0.035],
+            [0.032, 0.062],
+            [0.020, 0.075],
+            [0.0, 0.078],
+          ],
+          'gold',
+          { metal: true, segs: 14, castShadow: false },
+        );
+        f.sphere(trim, [sx, y1 - 0.29, 2.095], [0.076, 0.076, 0.098], '#ffe094', {
+          glow: true,
+          small: false,
+          castShadow: false,
+        });
+        f.sphere(trim, [sx, y1 - 0.29, 1.992], 0.018, 'gold', { metal: true, small: true, castShadow: false });
       }
     }
 
@@ -490,9 +511,49 @@ export class CutawayBuilding {
       const door = new THREE.Group();
       door.position.set(pt[0] - 0.02, pt[1] - 0.75, 0);
       this.root.add(door);
-      f.box(door, [0, 0.72, 0.83], [0.10, 1.43, 1.66], kind === 'entry' ? 'red' : 'pine', { tex: 'wainscot' });
-      f.box(door, [-0.065, 0.72, 1.15], [0.04, 0.70, 0.48], '#ffffff', { tex: 'frosted_glass', castShadow: false });
-      f.sphere(door, [-0.10, 1.20, 0.72], 0.055, 'gold', { metal: true, small: true });
+      const doorCol = kind === 'entry' ? 'red' : 'pine';
+      const panelCol = kind === 'entry' ? '#8c2228' : '#1b473a';
+      f.box(door, [0, 0.72, 0.83], [0.10, 1.43, 1.66], doorCol, { tex: 'wainscot' });
+      // Crisp Victorian moulded frame border, lower recessed panels (both sides!), double-sided window trim & brass hardware!
+      for (const sx of [-0.054, 0.054]) {
+        // Outer stiles, rails & lower twin recessed decorative panels
+        f.box(door, [sx, 0.08, 0.83], [0.018, 0.12, 1.64], doorCol, { tex: 'wood', castShadow: false });
+        f.box(door, [sx, 1.36, 0.83], [0.018, 0.12, 1.64], doorCol, { tex: 'wood', castShadow: false });
+        f.box(door, [sx, 0.72, 0.10], [0.018, 1.42, 0.16], doorCol, { tex: 'wood', castShadow: false });
+        f.box(door, [sx, 0.72, 0.80], [0.018, 1.42, 0.12], doorCol, { tex: 'wood', castShadow: false });
+        f.box(door, [sx, 0.72, 1.56], [0.018, 1.42, 0.16], doorCol, { tex: 'wood', castShadow: false });
+        for (const py of [0.43, 1.01]) {
+          f.box(door, [sx, py, 0.45], [0.012, 0.42, 0.46], panelCol, { tex: 'wainscot', castShadow: false });
+          f.box(door, [sx + (sx > 0 ? 0.005 : -0.005), py, 0.45], [0.008, 0.36, 0.40], 'gold', {
+            metal: true,
+            castShadow: false,
+          });
+          f.box(door, [sx + (sx > 0 ? 0.009 : -0.009), py, 0.45], [0.006, 0.32, 0.36], doorCol, {
+            tex: 'wainscot',
+            castShadow: false,
+          });
+        }
+        // Brass kickplate along bottom edge
+        f.box(door, [sx + (sx > 0 ? 0.006 : -0.006), 0.72, 0.09], [0.010, 1.26, 0.11], 'gold', {
+          metal: true,
+          castShadow: false,
+        });
+        // Frosted upper window pane + brass frame + cream cross-mullions (both sides!)
+        f.box(door, [sx, 0.72, 1.17], [0.022, 0.76, 0.54], 'wood_dark', { tex: 'wood', castShadow: false });
+        f.box(door, [sx + (sx > 0 ? 0.010 : -0.010), 0.72, 1.17], [0.014, 0.68, 0.46], '#ffffff', {
+          tex: 'frosted_glass',
+          castShadow: false,
+        });
+        f.box(door, [sx + (sx > 0 ? 0.018 : -0.018), 0.72, 1.17], [0.010, 0.032, 0.46], 'cream', { castShadow: false });
+        f.box(door, [sx + (sx > 0 ? 0.017 : -0.017), 0.72, 1.17], [0.008, 0.68, 0.032], 'cream', { castShadow: false });
+        // Brass escutcheon backplate & handle knob on both door faces
+        f.box(door, [sx + (sx > 0 ? 0.008 : -0.008), 1.24, 0.74], [0.012, 0.075, 0.22], 'gold', {
+          metal: true,
+          castShadow: false,
+        });
+        f.rod(door, [sx, 1.24, 0.76], [sx + (sx > 0 ? 0.055 : -0.055), 1.24, 0.76], 0.014, 'gold', { castShadow: false });
+        f.sphere(door, [sx + (sx > 0 ? 0.062 : -0.062), 1.24, 0.76], 0.038, 'gold', { metal: true, small: true });
+      }
       if (kind === 'entry') {
         for (const sx of [-0.105, 0.092]) {
           const outSign = sx > 0 ? 1 : -1;
