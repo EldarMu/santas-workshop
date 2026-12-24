@@ -2045,7 +2045,8 @@ export class Simulation {
       gpu.generation += 1;
       if (this.physical_visits) {
         const path = L.engineerPath(i, C.ports[i]);
-        const arrival = this.now + L.length(path) / L.WALK_SPEED;
+        const speed = L.engineerWalkSpeed(path, i);
+        const arrival = this.now + L.length(path) / speed;
         gpu.engineer_path = path;
         gpu.engineer_arrival = arrival;
         gpu.install_end = arrival + fitPhys;
@@ -2983,7 +2984,8 @@ export class Simulation {
         gpu.generation += 1;
         if (this.physical_visits) {
           const path = L.engineerPath(i, C.ports[i]);
-          const arrival = this.now + L.length(path) / L.WALK_SPEED;
+          const speed = L.engineerWalkSpeed(path, i);
+          const arrival = this.now + L.length(path) / speed;
           gpu.engineer_path = path;
           gpu.engineer_arrival = arrival;
           gpu.install_end = arrival + 2;

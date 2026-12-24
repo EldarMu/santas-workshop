@@ -338,14 +338,35 @@ export function actorPose(
   return [pos, dir, selected.start <= now && now < selected.end];
 }
 
-export function engineerPath(_gpuId: number, port: readonly [number, number]): Vec3Tuple[] {
+export function engineerPath(gpuId: number, port: readonly [number, number]): Vec3Tuple[] {
   const [x, y] = port;
+  const west = x === 0;
+  const row = ((gpuId % 4) + 4) % 4;
+  // Non-crossing corridor lanes:
+  // - East press rooms (5–8) take the south E-W lane & turn early into the east N-S lane (x ≈ 11.31–11.45).
+  // - West press rooms (1–4) take the north E-W lane & sweep past to the west-center N-S lane (x ≈ 10.81–10.95),
+  //   staying >0.54 m clear of the x=10.14 MoE/PD brass railway stanchions while never crossing East traffic.
+  const xDoor = 21.05 + (west ? -0.18 : 0.18) + (row - 1.5) * 0.06;
+  const yStart = 4.20 + (3 - row) * 0.42 + (west ? 0.0 : 0.21);
+  const yHall = west
+    ? 2.74 + (3 - row) * 0.16
+    : 1.84 + (3 - row) * 0.16;
+  const xCorridor = (west ? 10.88 : 11.38) + (row % 2 === 0 ? -0.07 : 0.07);
+  const doorY = row === 3 ? -14.75 : -y - 2.15;
   return [
-    [20.5, 4.2, 0],
-    [20.5, 2.5, 0],
-    [11, 2.5, 0],
-    [11, -y - 2.2, 0],
-    [x === 0 ? x + 9.7 : x + 0.3, -y - 2.2, 0],
+    [xDoor, yStart, 0],
+    [xDoor, yHall, 0],
+    [xCorridor, yHall, 0],
+    [xCorridor, doorY, 0],
+    [west ? x + 9.7 : x + 0.3, doorY, 0],
     [x + 2.9, -y - 2.5, 0],
   ];
+}
+
+export function engineerWalkSpeed(path: readonly (readonly number[])[], gpuId: number): number {
+  const pathLen = length(path);
+  const far = Math.max(0, Math.min(1, (pathLen - 19) / 19));
+  const west = gpuId < 4;
+  const pace = 0.85 + 0.44 * far + (west ? 0.03 : -0.03);
+  return WALK_SPEED * pace;
 }

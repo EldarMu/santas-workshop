@@ -1216,20 +1216,22 @@ class WorkshopSite {
         const arr = gpu.engineer_arrival;
         const end = gpu.install_end;
         const path = gpu.engineer_path;
-        const backEnd = end + L.length(path) / L.WALK_SPEED;
+        const speed = L.engineerWalkSpeed(path, i);
+        const backEnd = end + L.length(path) / speed;
+        const strideT = t * Math.pow(speed / L.WALK_SPEED, 0.55);
         if (t >= start && t < backEnd) {
           if (t < arr) {
-            const [pos, dir] = L.sample(path, (t - start) / Math.max(0.01, arr - start));
+            const [pos, dir] = L.walkSample(path, (t - start) / Math.max(0.01, arr - start));
             const hdg = (Math.atan2(dir[0], -dir[1]) * 180) / Math.PI;
-            elves.pushElf('tink', pos[0] + this.offset.x, pos[1] + this.offset.y, 0.046, hdg, 1.0, 'carry', t, 11 + i + this.castOffset, 'disk');
+            elves.pushElf('tink', pos[0] + this.offset.x, pos[1] + this.offset.y, 0.046, hdg, 1.0, 'carry', strideT, 11 + i + this.castOffset, 'disk');
           } else if (t < end) {
             const endPt = path[path.length - 1];
             elves.pushElf('tink', endPt[0] + this.offset.x, endPt[1] + this.offset.y, 0.046, 180, 1.0, 'work', t, 11 + i + this.castOffset, t < arr + 1.5 ? 'disk' : 'wrench');
           } else {
             const rev = path.slice().reverse();
-            const [pos, dir] = L.sample(rev, (t - end) / Math.max(0.01, backEnd - end));
+            const [pos, dir] = L.walkSample(rev, (t - end) / Math.max(0.01, backEnd - end));
             const hdg = (Math.atan2(dir[0], -dir[1]) * 180) / Math.PI;
-            elves.pushElf('tink', pos[0] + this.offset.x, pos[1] + this.offset.y, 0.046, hdg, 1.0, 'walk', t, 11 + i + this.castOffset);
+            elves.pushElf('tink', pos[0] + this.offset.x, pos[1] + this.offset.y, 0.046, hdg, 1.0, 'walk', strideT, 11 + i + this.castOffset);
           }
           continue;
         }
