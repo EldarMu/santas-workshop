@@ -6,9 +6,9 @@
  */
 import * as THREE from 'three';
 import * as L from '../sim/layout';
-import { type Simulation } from '../sim/simulation';
+import { C, type Simulation } from '../sim/simulation';
 import { type Hatch, type Press } from './apparatus';
-import { Factory, setHpr } from './geometry';
+import { Factory, mergeStaticGroup, setHpr } from './geometry';
 import { patchStorybookMaterial } from './lighting';
 import { getTexture } from './palette';
 
@@ -18,6 +18,9 @@ export class SurfaceLogistics {
   private beltTex: THREE.Texture;
   private beltMat: THREE.MeshPhongMaterial;
   private payloads = new Map<string, THREE.Object3D>();
+  private copyLinks: THREE.Group | null = null;
+  private copySignature = '';
+  private copyCarriers = new Map<string, THREE.Group>();
   private feedFrames: Array<THREE.Object3D | null> = [];
   private feedBelts: Array<THREE.Object3D | null> = [];
   private branchGates: THREE.Group[] = [];
@@ -309,10 +312,156 @@ export class SurfaceLogistics {
         this.payloads.delete(id);
       }
     }
+
+    this.updateCopies(sim);
+  }
+
+  /** Exact 1:1 port of game/logistics.py:473-550 — overhead brass/copper railway for MoE expert hops, PD KV copies & Canary probes! */
+  private updateCopies(sim: Simulation): void {
+    const active: Array<[number, string, number[]]> = [];
+    for (const g of Object.values(sim.groups)) {
+      if (
+        g.role === 'prefill' ||
+        g.role === 'decode' ||
+        g.role === 'moe_main' ||
+        g.role === 'moe_dual' ||
+        g.role === 'moe_expert'
+      ) {
+        const ex = (g.experts ?? []).slice();
+        for (const i of g.members) active.push([i, g.role, ex]);
+      }
+    }
+    active.sort((a, b) => a[0] - b[0]);
+    const ids = active.map((a) => a[0]);
+    const docks: Record<number, L.Vec3Tuple> = {};
+    for (const i of ids) {
+      const [px, py] = C.ports[i];
+      docks[i] = [px + 7.4, -py - 0.72, 0.98];
+    }
+
+    const sig = active.map(([i, r, ex]) => `${i}:${r}:${ex.join(',')}`).join('|');
+    if (sig !== this.copySignature) {
+      if (this.copyLinks) {
+        this.root.remove(this.copyLinks);
+        this.copyLinks = null;
+      }
+      this.copySignature = sig;
+      if (ids.length > 0) {
+        const grp = new THREE.Group();
+        const staticPipeGrp = new THREE.Group();
+        grp.add(staticPipeGrp);
+        const top = 3.75;
+        const ys = ids.map((i) => docks[i][1]);
+        const minY = Math.min(...ys);
+        const maxY = Math.max(...ys);
+        const hasMoe = active.some(([, r]) => r.startsWith('moe_'));
+
+        if (maxY - minY > 0.05) {
+          this.f.pipe(
+            staticPipeGrp,
+            [
+              [11, minY, top],
+              [11, maxY, top],
+            ],
+            hasMoe ? 0.04 : 0.035,
+            hasMoe ? 'gold' : 'copper',
+          );
+        }
+        // Seat support columns flush against the press corridor west edge (x=10.14) with overhead cantilever brackets
+        const uniqueYs = Array.from(new Set(ys)).sort((a, b) => a - b);
+        for (const y of uniqueYs) {
+          this.f.rod(staticPipeGrp, [10.14, y, 0.08], [10.14, y, top], 0.042, 'pine_dark', { metal: false });
+          this.f.box(staticPipeGrp, [10.14, y, 0.07], [0.26, 0.26, 0.11], 'gold', { metal: true });
+          this.f.pipe(
+            staticPipeGrp,
+            [
+              [10.14, y, top],
+              [11, y, top],
+            ],
+            0.032,
+            'gold',
+          );
+          this.f.rod(staticPipeGrp, [10.14, y, top - 0.42], [10.62, y, top], 0.022, 'iron');
+        }
+
+        const exCols = ['gold', 'green', 'copper', 'red'];
+        for (const [i, role, ex] of active) {
+          const p = docks[i];
+          this.f.pipe(
+            staticPipeGrp,
+            [p, [p[0], p[1], top], [11, p[1], top]],
+            0.028,
+            'gold',
+          );
+          if (role.startsWith('moe_')) {
+            const tag = role === 'moe_main' ? 'MAIN' : `EXP ${ex.map((e) => e + 1).join(',')}`;
+            this.f.textPlane(grp, tag, [p[0], p[1] - 0.25, 1.16], 0.56, 0.13, 'gold', null, 30);
+            for (let j = 0; j < ex.length; j++) {
+              const eid = ex[j] % 4;
+              this.f.wishPiece(staticPipeGrp, eid, [p[0] - 0.14 + j * 0.18, p[1] - 0.25, 1.36], 0.072, exCols[eid]);
+            }
+          } else {
+            this.f.textPlane(grp, 'COPY', [p[0], p[1] - 0.25, 1.14], 0.46, 0.13, 'gold', null, 30);
+          }
+        }
+        mergeStaticGroup(staticPipeGrp);
+        this.root.add(grp);
+        this.copyLinks = grp;
+      }
+    }
+
+    const live = new Set<string>();
+    const exCols = ['gold', 'green', 'copper', 'red'];
+    const t = sim.now;
+
+    // Live zipping MoE specialist tokens & PD KV impression cassettes along the overhead bus!
+    for (const [tid, tr] of Object.entries(sim.transfers)) {
+      if ((tr.kind !== 'impressions' && tr.kind !== 'expert') || !(tr.ready <= t && t < tr.arrival)) continue;
+      const src = ids.find((i) => C.ports[i][0] === tr.from[0] && C.ports[i][1] === tr.from[1]);
+      const dst = ids.find((i) => C.ports[i][0] === tr.to[0] && C.ports[i][1] === tr.to[1]);
+      if (src === undefined || dst === undefined) continue;
+      const a = docks[src];
+      const b = docks[dst];
+      const top = 3.75;
+      const path: L.Vec3Tuple[] = [a, [a[0], a[1], top], [11, a[1], top], [11, b[1], top], [b[0], b[1], top], b];
+      const prog = Math.max(0, Math.min(1, (t - tr.ready) / Math.max(0.001, tr.arrival - tr.ready)));
+      const [pos] = L.sample(path, prog);
+      let node = this.copyCarriers.get(tid);
+      if (!node) {
+        node = new THREE.Group();
+        if (tr.kind === 'expert') {
+          const eid = (tr.expert_id ?? 0) % 4;
+          this.f.box(node, [0, 0, 0], [0.30, 0.24, 0.16], exCols[eid], { metal: true, castShadow: false });
+          const wp = this.f.wishPiece(node, eid, [0, 0, 0.14], 0.085, 'cream');
+          setHpr(wp, 0, -90, 0);
+        } else {
+          this.f.box(node, [0, 0, 0], [0.32, 0.25, 0.18], 'copper', { metal: true, castShadow: false });
+          this.f.box(node, [0, -0.13, 0], [0.24, 0.025, 0.11], 'paper', { castShadow: false });
+        }
+        this.root.add(node);
+        this.copyCarriers.set(tid, node);
+      }
+      node.position.set(pos[0], pos[1], pos[2]);
+      live.add(tid);
+    }
+
+    for (const [tid, node] of this.copyCarriers.entries()) {
+      if (!live.has(tid)) {
+        this.root.remove(node);
+        this.copyCarriers.delete(tid);
+      }
+    }
   }
 
   clear(): void {
     for (const node of this.payloads.values()) this.root.remove(node);
     this.payloads.clear();
+    for (const node of this.copyCarriers.values()) this.root.remove(node);
+    this.copyCarriers.clear();
+    if (this.copyLinks) {
+      this.root.remove(this.copyLinks);
+      this.copyLinks = null;
+      this.copySignature = '';
+    }
   }
 }
