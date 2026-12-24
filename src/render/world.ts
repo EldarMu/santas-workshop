@@ -484,11 +484,14 @@ class WorkshopSite {
     f.sphere(globeCradle, [0, 0, 0.375], 0.024, 'gold', { metal: true, small: true, castShadow: false });
     f.sphere(globeCradle, [0, 0, -0.345], 0.022, 'gold', { metal: true, small: true, castShadow: false });
 
-    // ONLY this inner sphere spins around its tilted North-South Z axis!
+    // ONLY this inner sphere spins around its tilted polar spindle!
+    // Orient Earth so the brass spikes enter pure open ocean (Pacific -125°,+18° at top & Indian +55°,-18° at bottom),
+    // putting the North Pole (+90°) right across the center belt (~+18° height, Mexico / North Africa!) and South Pole opposite!
     this.worldGlobe = new THREE.Group();
     globeCradle.add(this.worldGlobe);
-    const earthGeo = new THREE.SphereGeometry(0.31, 32, 20);
-    earthGeo.rotateX(Math.PI / 2); // Align SphereGeometry's Y-up texture poles cleanly with Z-up (+Z = North Pole!)
+    const earthGeo = new THREE.SphereGeometry(0.31, 36, 24);
+    earthGeo.rotateY((35 * Math.PI) / 180);
+    earthGeo.rotateX((18 * Math.PI) / 180);
     const earthMesh = new THREE.Mesh(earthGeo, getStorybookMaterial({ color: '#ffffff', tex: 'world_globe' }));
     earthMesh.castShadow = true;
     earthMesh.receiveShadow = true;
