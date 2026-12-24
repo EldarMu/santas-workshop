@@ -265,9 +265,10 @@ export class NorthPoleSeason {
       sleds: cur.sleds - base.sleds,
       failed: cur.failed - base.failed,
     };
+    const nowAt = round10(this.elapsed + this.overtime_elapsed);
     let past: SeasonHistoryPoint | null = null;
     for (let i = this.history.length - 1; i >= 0; i--) {
-      if (this.history[i].at <= this.elapsed - 30) {
+      if (this.history[i].at <= nowAt - 30) {
         past = this.history[i];
         break;
       }
@@ -306,7 +307,7 @@ export class NorthPoleSeason {
       satisfaction: s.outcomes.length > 0 ? (100 * wins) / s.outcomes.length : null,
       season_satisfaction:
         counts.sleds + counts.failed > 0 ? (100 * counts.sleds) / Math.max(1, counts.sleds + counts.failed) : 100.0,
-      throughput: Math.max(0, counts.made - madeBefore) / Math.max(1, this.elapsed - at),
+      throughput: Math.max(0, counts.made - madeBefore) / Math.max(1, nowAt - at),
       queue,
       in_transit: inTransit,
     };
