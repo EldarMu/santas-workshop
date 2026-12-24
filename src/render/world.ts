@@ -1685,8 +1685,8 @@ export class NorthPoleWorld {
       this.sites[key].update(season, this.elves, focusWorld, film, headingDeg, wallMode, stormMood, underground, dt, nowSec);
     }
 
-    // Cull Santa's Receiving Yard (sleigh, reindeer, yard decor) when focused inside a distant workshop
-    const yardNear = film > 105 || focusWorld.distanceTo(new THREE.Vector3(0, -39, 0)) < Math.max(25, film * 0.56);
+    // Cull Santa's Receiving Yard (sleigh, reindeer, yard decor) ONLY when well outside orthographic viewport bounds
+    const yardNear = film > 105 || focusWorld.distanceTo(new THREE.Vector3(0, -39, 0)) < Math.max(48, film * 1.35 + 18);
     if (this.santaYardGroup) this.santaYardGroup.visible = yardNear;
 
     // Animate Santa & receiving yard elves + counters + countdown board (only when yard visible!)
