@@ -345,6 +345,7 @@ class WorkshopSite {
     }
   >();
   private hearthFlames: Array<{ mesh: THREE.Mesh; bx: number; by: number; bz: number; sx: number; sz: number; speed: number; phase: number }> = [];
+  private hearthStokeUntil = -10;
   activeDoors = new Set<string>();
   wallCharts: WallChartCanvas[] = [];
   lastChartSig = '';
@@ -437,6 +438,7 @@ class WorkshopSite {
       fireRoot.add(m);
       this.hearthFlames.push({ mesh: m, bx: fx, by: fy, bz: fz, sx, sz, speed, phase });
     }
+    this.registerPick(fireRoot, 'stoke', `hearth_${key}`, 'Santa’s fireplace · click to stoke the fire!', [0, -0.28, 0.42, 0.56, 0.36, 0.42]);
 
     // 3) Cloned baked site exterior (always visible, even in village roof LOD!)
     const extClone = (key === 'player' ? models.siteExtPlayer : models.siteExtRival).clone(true);
@@ -811,6 +813,10 @@ class WorkshopSite {
     }
   }
 
+  stokeHearth(nowSec: number): void {
+    this.hearthStokeUntil = nowSec + 3.5;
+  }
+
   private ensurePressRoom(i: number, sim: Simulation): void {
     const hasGpu = i < sim.gpus.length && sim.gpus[i].status !== 'EMPTY';
     if (!hasGpu) {
@@ -1088,14 +1094,15 @@ class WorkshopSite {
     // Interior updates (only when factory interior is visible!)
     this.building.update(headingDeg, focusLocal, wallMode, this.activeDoors, dt);
     if (this.worldGlobe) this.worldGlobe.rotation.z = t * 0.22;
-    // Animate crackling layered flames in Santa's Office fireplace
+    // Animate crackling layered flames in Santa's Office fireplace (flares up briefly when clicked!)
+    const hearthBoost = this.hearthStokeUntil > nowSec ? 1 + 0.55 * Math.sin(Math.min(1, (this.hearthStokeUntil - nowSec) / 3.5) * Math.PI) : 1.0;
     for (const fl of this.hearthFlames) {
-      const f1 = Math.sin(nowSec * fl.speed + fl.phase);
+      const f1 = Math.sin(nowSec * fl.speed * (hearthBoost > 1.05 ? 1.35 : 1.0) + fl.phase);
       const f2 = Math.cos(nowSec * (fl.speed * 1.37) + fl.phase * 1.9);
       fl.mesh.scale.set(
-        fl.sx * (1 + 0.12 * f2),
-        fl.sx * 0.72 * (1 + 0.10 * f1),
-        fl.sz * (1 + 0.24 * f1 + 0.09 * f2),
+        fl.sx * (1 + 0.12 * f2) * (1 + (hearthBoost - 1) * 0.45),
+        fl.sx * 0.72 * (1 + 0.10 * f1) * (1 + (hearthBoost - 1) * 0.45),
+        fl.sz * (1 + 0.24 * f1 + 0.09 * f2) * hearthBoost,
       );
       fl.mesh.rotation.x = 0.09 * f2;
       fl.mesh.rotation.y = 0.12 * f1;
@@ -1305,6 +1312,12 @@ export class NorthPoleWorld {
   private bayStacks = new Map<SiteKey, THREE.Group>();
   private bayHeldGifts = new Map<SiteKey, THREE.Group>();
   private bayCounts: Record<SiteKey, number> = { player: -1, vixen: -1, snowglobe: -1 };
+  private yardBraziers: Array<{
+    id: string;
+    stokeUntil: number;
+    flames: Array<{ mesh: THREE.Mesh; bx: number; by: number; sx: number; sz: number; speed: number; phase: number }>;
+  }> = [];
+  private lastNowSec = 0;
   private mapBanners: THREE.Group[] = [];
   private playerBannerTitle: { setText: (s: string) => void } | null = null;
   private snowMesh!: THREE.InstancedMesh;
@@ -1418,6 +1431,60 @@ export class NorthPoleWorld {
     });
 
     yard.add(models.santaYardDecor);
+
+    // Live interactive flickering flames inside all 4 outdoor wrought-iron hearth braziers!
+    const brazierFlameGeo = cachedLatheGeom(
+      [
+        [0.0, 0.0],
+        [0.085, 0.04],
+        [0.105, 0.13],
+        [0.075, 0.27],
+        [0.032, 0.40],
+        [0.0, 0.50],
+      ],
+      10,
+    );
+    const brazierCoords: [number, number][] = [
+      [-7.6, -46.2],
+      [7.6, -46.2],
+      [-7.6, -39.5],
+      [7.6, -39.5],
+    ];
+    const bSpecs: Array<[number, number, number, number, string, number, number]> = [
+      [0.0, 0.0, 1.15, 1.18, '#eb4c12', 5.8, 0.4],
+      [-0.10, -0.06, 0.84, 0.88, '#f05c16', 6.9, 1.7],
+      [0.10, 0.05, 0.80, 0.84, '#f56e1a', 7.4, 3.1],
+      [-0.06, 0.08, 0.72, 0.80, '#ff8f1c', 8.1, 2.2],
+      [0.07, -0.08, 0.68, 0.76, '#ff9c24', 7.7, 4.5],
+      [-0.02, -0.02, 0.56, 0.70, '#ffd84c', 9.2, 1.1],
+      [0.03, 0.02, 0.48, 0.62, '#ffeb82', 10.3, 3.8],
+    ];
+    brazierCoords.forEach(([bx, by], bi) => {
+      const bid = `brazier_${bi}`;
+      const br = new THREE.Group();
+      br.position.set(bx, by, 1.07);
+      yard.add(br);
+      const flames: Array<{ mesh: THREE.Mesh; bx: number; by: number; sx: number; sz: number; speed: number; phase: number }> = [];
+      for (const [fx, fy, sx, sz, col, speed, phase] of bSpecs) {
+        const fm = new THREE.Mesh(brazierFlameGeo, getStorybookMaterial({ color: col, glow: true }));
+        fm.position.set(fx, fy, 0);
+        fm.scale.set(sx, sx, sz);
+        fm.castShadow = false;
+        fm.receiveShadow = false;
+        br.add(fm);
+        flames.push({ mesh: fm, bx: fx, by: fy, sx, sz, speed, phase: phase + bi * 1.37 });
+      }
+      const bPick = new THREE.Mesh(cachedBoxGeom(0.95, 0.95, 1.15), new THREE.MeshBasicMaterial({ visible: false }));
+      bPick.position.set(0, 0, -0.15);
+      br.add(bPick);
+      registerGlobal(bPick, {
+        siteKey: 'santa',
+        kind: 'stoke',
+        data: bid,
+        help: 'Wrought-iron hearth brazier · click to stoke the fire!',
+      });
+      this.yardBraziers.push({ id: bid, stokeUntil: -10, flames });
+    });
 
     // Three receiving bays with live toy counters & gift stacks
     const bayKeys: SiteKey[] = ['player', 'vixen', 'snowglobe'];
@@ -1664,6 +1731,17 @@ export class NorthPoleWorld {
     this.playerBannerTitle?.setText(name.toUpperCase());
   }
 
+  stokeFire(fireId: string): void {
+    const now = this.lastNowSec;
+    if (fireId.startsWith('hearth_')) {
+      const k = fireId.slice('hearth_'.length) as SiteKey;
+      this.sites[k]?.stokeHearth(now);
+      return;
+    }
+    const bz = this.yardBraziers.find((b) => b.id === fireId);
+    if (bz) bz.stokeUntil = now + 3.5;
+  }
+
   update(
     season: NorthPoleSeason,
     focusWorld: THREE.Vector3,
@@ -1688,9 +1766,27 @@ export class NorthPoleWorld {
     const yardNear = film > 105 || focusWorld.distanceTo(new THREE.Vector3(0, -39, 0)) < Math.max(48, film * 1.35 + 18);
     if (this.santaYardGroup) this.santaYardGroup.visible = yardNear;
 
-    // Animate Santa & receiving yard elves + counters + countdown board (only when yard visible!)
+    // Animate Santa & receiving yard elves + counters + countdown board + live interactive braziers (only when yard visible!)
+    this.lastNowSec = nowSec;
     const t = season.player.now;
     if (yardNear) {
+      for (const bz of this.yardBraziers) {
+        const boost = bz.stokeUntil > nowSec ? 1 + 0.62 * Math.sin(Math.min(1, (bz.stokeUntil - nowSec) / 3.5) * Math.PI) : 1.0;
+        const spdMul = boost > 1.05 ? 1.4 : 1.0;
+        for (const fl of bz.flames) {
+          const f1 = Math.sin(nowSec * fl.speed * spdMul + fl.phase);
+          const f2 = Math.cos(nowSec * fl.speed * 1.33 * spdMul + fl.phase * 1.7);
+          const xyMul = 1 + (boost - 1) * 0.45;
+          fl.mesh.scale.set(
+            fl.sx * (1 + 0.13 * f2) * xyMul,
+            fl.sx * (1 + 0.13 * f1) * xyMul,
+            fl.sz * (1 + 0.25 * f1 + 0.10 * f2) * boost,
+          );
+          fl.mesh.rotation.x = 0.12 * f2;
+          fl.mesh.rotation.y = 0.12 * f1;
+          fl.mesh.position.set(fl.bx + 0.016 * f2, fl.by + 0.016 * f1, 0);
+        }
+      }
       const outcomes = season.player.outcomes.slice(-12);
       const bad = outcomes.filter((o) => !o.success).length;
       const excited = season.player.log.some((l) => (l.kind === 'milestone' || l.kind === 'victory') && t - l.at < 12);

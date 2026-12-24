@@ -718,6 +718,11 @@ class WorkshopWebApp implements UIHost {
 
   private handlePick(act: PickAction): void {
     this.playClick();
+    if (act.kind === 'stoke') {
+      this.world.stokeFire(String(act.data ?? ''));
+      this.tell('Stoked the hearth fire!');
+      return;
+    }
     if (act.siteKey === 'santa' || act.kind === 'season') {
       this.ui.open('season');
       return;
