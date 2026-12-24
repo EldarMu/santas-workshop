@@ -283,14 +283,22 @@ export class Press {
     f.box(frame, [0.72, -0.72, 0.69], [1.15, 0.78, 0.25], 'pine', { tex: 'enamel' });
     f.box(frame, [0.72, -0.72, 0.82], [1.17, 0.81, 0.08], 'gold', { tex: 'metal', metal: true });
     for (const x of [0.22, 1.20]) f.rod(frame, [x, -0.43, 0.84], [x, -0.43, 1.52], 0.035, 'iron');
+    // Iron axle bracket & brass collar mounting the ready-cam cleanly onto the right upright (zero floating!)
+    f.rod(frame, [1.20, -0.43, 1.25], [1.38, -0.43, 1.25], 0.024, 'iron');
+    const camCollar = f.cylinder(frame, [1.23, -0.43, 1.25], 0.044, 0.045, 'iron', { metal: true, segs: 10 });
+    setHpr(camCollar, 0, 0, 90);
     f.box(frame, [0.72, -0.43, 1.57], [1.18, 0.27, 0.16], 'pine', { tex: 'enamel' });
     f.box(frame, [-2.02, -0.83, 0.79], [0.35, 0.8, 0.13], 'pine_dark');
     f.box(frame, [-2.02, -1.14, 0.90], [0.35, 0.12, 0.45], 'pine_dark');
     const diskHub = f.cylinder(frame, [-2.02, -1.265, 0.90], 0.04, 0.025, 'iron', { metal: true, segs: 10 });
     setHpr(diskHub, 0, 90, 0);
     f.box(frame, [-2.34, -1.02, 0.75], [0.16, 0.43, 0.13], 'pine_dark');
+    // Side copy-dock tray: iron side rails seated strictly ON TOP of gold deck (zero coplanar z-fighting!) + diagonal support brackets to upright!
     f.box(frame, [2.40, 0.28, 0.87], [0.62, 0.70, 0.12], 'gold', { metal: true });
-    for (const sign of [-1, 1]) f.box(frame, [2.40 + sign * 0.29, 0.28, 0.94], [0.04, 0.68, 0.10], 'iron', { metal: true });
+    for (const sign of [-1, 1]) {
+      f.box(frame, [2.40 + sign * 0.282, 0.28, 0.962], [0.036, 0.66, 0.062], 'iron', { metal: true });
+      f.rod(frame, [1.94, 0.28 + sign * 0.22, 0.56], [2.44, 0.28 + sign * 0.22, 0.82], 0.024, 'iron');
+    }
     const copyDock = new THREE.Object3D();
     copyDock.position.set(2.40, 0.28, 0.87);
     this.root.add(copyDock);
@@ -484,8 +492,8 @@ export class Press {
     f.box(this.ram, [0, 0, -0.10], [0.55, 0.45, 0.07], 'gold', { metal: true });
     mergeStaticGroup(this.ram);
 
-    this.readyCam = f.cylinder(this.root, [1.44, -0.42, 1.25], 0.10, 0.06, 'gold', { metal: true, segs: 12 });
-    setHpr(this.readyCam, 0, 90, 0);
+    this.readyCam = f.cylinder(this.root, [1.38, -0.43, 1.25], 0.095, 0.052, 'gold', { metal: true, segs: 14 });
+    setHpr(this.readyCam, 0, 0, 90);
     this.outputGate = f.box(this.root, [1.3, -0.72, 0.99], [0.04, 0.63, 0.32], 'pine_dark', { metal: true });
 
     // Mode jewel lamp + 3 steam puffs

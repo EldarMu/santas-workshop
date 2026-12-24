@@ -118,9 +118,20 @@ export class SurfaceLogistics {
       let node = this.payloads.get(id);
       if (!node) {
         if (kind === 'letter') {
+          // Folded cream Christmas envelope with V-flap crease lines, flat embossed red wax seal + gold emblem & corner stamp!
           const grp = new THREE.Group();
-          this.f.box(grp, [0, 0, 0], [0.34, 0.22, 0.016], 'paper', { tex: 'paper', castShadow: false });
-          this.f.sphere(grp, [0, 0, 0.012], [0.032, 0.032, 0.010], 'red', { small: true, castShadow: false });
+          this.f.box(grp, [0, 0, 0], [0.34, 0.23, 0.014], 'paper', { tex: 'paper', castShadow: false });
+          // Subtle inner envelope frame & classic triangular flap folds meeting at center seal
+          this.f.rod(grp, [-0.155, 0.102, 0.008], [0, -0.008, 0.008], 0.0045, '#cbb998', { metal: false, castShadow: false });
+          this.f.rod(grp, [0.155, 0.102, 0.008], [0, -0.008, 0.008], 0.0045, '#cbb998', { metal: false, castShadow: false });
+          this.f.rod(grp, [-0.155, -0.102, 0.008], [-0.045, -0.024, 0.008], 0.0038, '#d6c5a7', { metal: false, castShadow: false });
+          this.f.rod(grp, [0.155, -0.102, 0.008], [0.045, -0.024, 0.008], 0.0038, '#d6c5a7', { metal: false, castShadow: false });
+          // Flat embossed crimson wax seal with tiny gold North Pole crest dot
+          this.f.cylinder(grp, [0, -0.006, 0.011], 0.030, 0.007, 'red', { segs: 14, castShadow: false });
+          this.f.cylinder(grp, [0, -0.006, 0.0155], 0.014, 0.003, 'gold', { metal: true, segs: 10, castShadow: false });
+          // Tiny festive evergreen postage stamp on top-right corner
+          this.f.box(grp, [0.118, 0.068, 0.0085], [0.042, 0.046, 0.003], 'pine', { castShadow: false });
+          this.f.box(grp, [0.118, 0.068, 0.0105], [0.022, 0.026, 0.002], 'gold', { metal: true, castShadow: false });
           this.root.add(grp);
           node = grp;
         } else if (kind === 'strip') {

@@ -515,8 +515,7 @@ class WorkshopSite {
     this.registerPick(this.testHead, 'research', null, 'Engineering Disk Test Jig: research & roll out works disks', [0, 0, 0, 0.65, 0.55, 0.65]);
     f.textPlane(this.productionRoot, 'WORKS DISKS', [14.0, 4.84, 0.85], 1.1, 0.14, 'cream', null, 32);
     f.textPlane(this.productionRoot, 'TESTED DISKS', [15.6, 4.84, 0.85], 1.1, 0.14, 'cream', null, 32);
-    f.textPlane(this.productionRoot, 'TEST JIG', [18.0, 4.98, 1.45], 0.62, 0.12, 'wood_dark', null, 32);
-    f.textPlane(this.productionRoot, 'DISK TEST JIG', [18.0, 4.70, 0.80], 1.0, 0.14, 'gold', null, 32);
+    f.textPlane(this.productionRoot, 'TEST JIG', [18.0, 4.992, 1.46], 0.62, 0.11, 'wood_dark', null, 32);
     f.textPlane(this.productionRoot, 'TOOLS · FIT · CHECK', [20.8, 8.26, 1.79], 2.0, 0.20, 'wood_dark', null, 36);
 
     this.gaugeNeedle = new THREE.Group();

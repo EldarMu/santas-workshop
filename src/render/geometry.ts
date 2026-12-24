@@ -466,18 +466,28 @@ export class Factory {
         this.sphere(proto, [0, -0.112, 0.285], 0.014, 'ink', { small: true });
         this.box(proto, [0, -0.079, 0.20], [0.09, 0.018, 0.025], 'red', { tex: 'fabric' });
       } else if (s === 1) {
-        // Wooden locomotive train: red chassis, horizontal pine boiler, cab + red roof, black smokestack, glowing gold lamp, 4 wheels!
+        // Wooden locomotive train: red chassis, horizontal pine boiler with brass bands, cab + red roof, flared smokestack, brass headlamp, 4 spoked wheels!
         this.box(proto, [0, 0, 0.09], [0.34, 0.16, 0.08], 'red', { tex: 'enamel' });
-        const boiler = this.cylinder(proto, [0.05, 0, 0.17], 0.07, 0.20, 'pine', { tex: 'enamel', segs: 12 });
+        const boiler = this.cylinder(proto, [0.05, 0, 0.17], 0.068, 0.20, 'pine', { tex: 'enamel', segs: 14 });
         setHpr(boiler, 0, 0, 90);
+        for (const bx of [0.00, 0.09, 0.148]) {
+          const band = this.cylinder(proto, [bx, 0, 0.17], 0.071, 0.012, 'gold', { metal: true, segs: 14, castShadow: false });
+          setHpr(band, 0, 0, 90);
+        }
         this.box(proto, [-0.10, 0, 0.22], [0.12, 0.16, 0.17], 'pine', { tex: 'enamel' });
         this.box(proto, [-0.10, 0, 0.32], [0.15, 0.20, 0.035], 'red', { tex: 'enamel' });
-        this.cylinder(proto, [0.10, 0, 0.28], 0.026, 0.10, 'ink', { tex: 'iron', metal: true, segs: 10 });
-        this.sphere(proto, [0.16, 0, 0.17], 0.024, 'gold', { glow: true, metal: true, small: true });
+        this.cylinder(proto, [0.10, 0, 0.275], 0.024, 0.095, 'ink', { tex: 'iron', metal: true, segs: 10 });
+        this.cylinder(proto, [0.10, 0, 0.325], 0.034, 0.018, 'gold', { metal: true, segs: 10 });
+        // Mounted front headlamp bezel + warm glowing lens centered on front boiler nose!
+        const lampHousing = this.cylinder(proto, [0.158, 0, 0.172], 0.028, 0.022, 'iron', { metal: true, segs: 10 });
+        setHpr(lampHousing, 0, 0, 90);
+        this.sphere(proto, [0.170, 0, 0.172], 0.020, '#ffdf78', { glow: true, small: true, castShadow: false });
         for (const x of [-0.11, 0.10]) {
           for (const sign of [-1, 1]) {
             const wh = this.cylinder(proto, [x, sign * 0.09, 0.055], 0.05, 0.025, 'ink', { tex: 'iron', metal: true, segs: 12 });
             setHpr(wh, 0, 90, 0);
+            const hub = this.cylinder(proto, [x, sign * 0.103, 0.055], 0.018, 0.008, 'gold', { metal: true, segs: 10, castShadow: false });
+            setHpr(hub, 0, 90, 0);
           }
         }
       } else if (s === 2) {

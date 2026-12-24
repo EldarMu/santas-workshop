@@ -223,12 +223,15 @@ export function wrappingOutPath(slot: number, rounded = true): Vec3Tuple[] {
     [-10.12, -12.6, 0.73],
     [-11.96, -12.6, 2.12],
     [-14.12, -12.6, 2.12],
-    [-14.72, -12.6, 1.69],
-    [-14.72, -13.6, 0.97],
-    [-15.12, -13.6, 0.67],
-    [x, -13.6, 0.67],
-    [x, -13.94, 0.67],
   ];
+  // Smooth cosine S-curve downramp from west bridge crest (-14.12, -12.6, 2.12) to collection belt (-15.25, -13.6, 0.67)
+  const rampSteps = 12;
+  for (let k = 1; k <= rampSteps; k++) {
+    const u = k / rampSteps;
+    const s = 0.5 - 0.5 * Math.cos(Math.PI * u);
+    points.push([-14.12 - 1.13 * u, -12.6 - 1.0 * s, 2.12 - 1.45 * s]);
+  }
+  points.push([x, -13.6, 0.67], [x, -13.94, 0.67]);
   const res = rounded ? roundedPath(points) : points;
   wrapOutCache.set(key, res);
   return res;
