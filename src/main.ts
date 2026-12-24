@@ -694,14 +694,16 @@ class WorkshopWebApp implements UIHost {
     for (const h of hits) {
       let cur: THREE.Object3D | null = h.object;
       let vis = true;
+      let inScene = false;
       while (cur) {
         if (!cur.visible) {
           vis = false;
           break;
         }
+        if (cur === this.scene) inScene = true;
         cur = cur.parent;
       }
-      if (!vis) continue;
+      if (!vis || !inScene) continue;
       const act = this.world.pickMap.get(h.object);
       if (!act) continue;
       // Fine mechanisms (cabinet tiles, knob, disk, copy dock) take priority over coarse press box

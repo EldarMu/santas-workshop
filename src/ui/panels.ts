@@ -1020,6 +1020,11 @@ export class WorkshopUI {
           upgrades.length > 0
             ? `
           <div class="section-label">UPGRADE HARDWARE</div>
+          ${
+            g.members.length > 1
+              ? `<div class="card-desc" style="color:#b8cbb8;font-size:11px">Linked rooms match the smallest room’s ${tech ? 'page' : 'slot'} count — upgrade each linked room to expand the full line.</div>`
+              : ''
+          }
           ${upgrades
             .map(([hwKey, h]) => {
               const cost = h.price - hw.price;
@@ -1197,6 +1202,12 @@ export class WorkshopUI {
     const s = this.sim;
     const tech = glossary.isTechnical();
     const room = Number(this.data ?? 0);
+    if (room >= 0 && room < s.gpus.length && s.gpus[room].status !== 'EMPTY') {
+      this.kind = 'press';
+      this.data = room;
+      this.renderPressPanel();
+      return;
+    }
     const hwNotes: Record<HardwareKey, string> = {
       A100: tech ? 'Starter GPU · 24 normalized HBM pages · 1.0× compute.' : 'Affordable starter frame · 24 slots · 1.0× crafting speed.',
       H100: tech ? 'High-throughput GPU · 24 normalized HBM pages · 2.1× compute over A100.' : 'Turbo 24-slot frame · 2.1× faster crafting than Snowflake 24!',

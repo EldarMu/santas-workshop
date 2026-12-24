@@ -179,6 +179,7 @@ class WorkshopSite {
   lastChartSig = '';
   private f: Factory;
   private registerPick: RegisterPickFn;
+  private unregisterPickSubtree: (root: THREE.Object3D) => void;
   private castOffset: number;
   private lastBoardUpdate = -1;
   private worldGlobe: THREE.Group | null = null;
@@ -189,10 +190,12 @@ class WorkshopSite {
     parent: THREE.Object3D,
     models: LoadedModels,
     onPickGlobal: (mesh: THREE.Object3D, action: PickAction) => void,
+    onUnregisterPickSubtree: (root: THREE.Object3D) => void,
     workshopDisplayName: string,
   ) {
     this.key = key;
     this.f = f;
+    this.unregisterPickSubtree = onUnregisterPickSubtree;
     this.castOffset = key === 'player' ? 0 : key === 'vixen' ? 47 : 88;
     const [ox, oy, oz] = SITES[key].offset;
     this.offset = new THREE.Vector3(ox, oy, oz);
@@ -607,6 +610,7 @@ class WorkshopSite {
     if (!hasGpu) {
       const old = this.presses.get(i);
       if (old) {
+        this.unregisterPickSubtree(old.root);
         this.productionRoot.remove(old.root);
         this.presses.delete(i);
       }
@@ -638,11 +642,13 @@ class WorkshopSite {
     const existing = this.presses.get(i);
     if (existing && existing.hardware === gpu.hardware) return;
     if (existing) {
+      this.unregisterPickSubtree(existing.root);
       this.productionRoot.remove(existing.root);
       this.presses.delete(i);
     }
     const empty = this.emptyRooms.get(i);
     if (empty) {
+      this.unregisterPickSubtree(empty);
       this.productionRoot.remove(empty);
       this.emptyRooms.delete(i);
     }
@@ -791,6 +797,7 @@ class WorkshopSite {
     }
     for (const [oid, rec] of this.sleds.entries()) {
       if (!liveOrders.has(oid)) {
+        this.unregisterPickSubtree(rec.root);
         this.root.remove(rec.root);
         this.sleds.delete(oid);
       }
@@ -1056,11 +1063,21 @@ export class NorthPoleWorld {
       this.pickMap.set(mesh, action);
     };
 
+    const unregisterGlobalSubtree = (root: THREE.Object3D) => {
+      const removed = new Set<THREE.Object3D>();
+      root.traverse((obj) => {
+        if (this.pickMap.delete(obj)) removed.add(obj);
+      });
+      if (removed.size > 0) {
+        this.pickables = this.pickables.filter((m) => !removed.has(m));
+      }
+    };
+
     // 2) Three live factories
     this.sites = {
-      player: new WorkshopSite('player', this.f, this.scene, models, registerGlobal, workshopName),
-      vixen: new WorkshopSite('vixen', this.f, this.scene, models, registerGlobal, SITES.vixen.name),
-      snowglobe: new WorkshopSite('snowglobe', this.f, this.scene, models, registerGlobal, SITES.snowglobe.name),
+      player: new WorkshopSite('player', this.f, this.scene, models, registerGlobal, unregisterGlobalSubtree, workshopName),
+      vixen: new WorkshopSite('vixen', this.f, this.scene, models, registerGlobal, unregisterGlobalSubtree, SITES.vixen.name),
+      snowglobe: new WorkshopSite('snowglobe', this.f, this.scene, models, registerGlobal, unregisterGlobalSubtree, SITES.snowglobe.name),
     };
 
     // 3) Santa's Receiving Yard + Ornate Sleigh + Animated Father Christmas + 6 Reindeer
