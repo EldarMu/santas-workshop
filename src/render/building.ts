@@ -215,11 +215,12 @@ export class CutawayBuilding {
     color: string,
     tex: string | null = null,
     metal = false,
+    thickness = 0.14,
   ): void {
     if (hi - lo < 0.015 || height < 0.01) return;
     const pos: [number, number, number] =
       axis === 'x' ? [(lo + hi) * 0.5, plane, z + height * 0.5] : [plane, (lo + hi) * 0.5, z + height * 0.5];
-    const size: [number, number, number] = axis === 'x' ? [hi - lo, 0.14, height] : [0.14, hi - lo, height];
+    const size: [number, number, number] = axis === 'x' ? [hi - lo, thickness, height] : [thickness, hi - lo, height];
     this.f.box(parent, pos, size, color, {
       tex,
       repeat: [Math.max(1, (hi - lo) / 2.2), Math.max(1, height / 1.8)],
@@ -234,6 +235,21 @@ export class CutawayBuilding {
     const bridge = axis === 'y' && (plane === -12 || plane === -14) && lo < -12.6 && -12.6 < hi;
     const height = bridge ? 3.05 : exterior ? 3.3 : 2.5;
     const BASE = CutawayBuilding.BASE;
+
+    // Axis-priority offsets eliminate coplanar Z-fighting at EVERY perpendicular corner & T-junction!
+    const isX = axis === 'x';
+    const panelThk = isX ? 0.144 : 0.136;
+    const postThk = isX ? 0.212 : 0.202;
+    const postZ0 = isX ? 0.0 : 0.004;
+    const postH = Math.max(0.05, height - BASE - (isX ? 0.003 : 0.009));
+    const railThk = isX ? 0.194 : 0.186;
+    const railH = isX ? 0.076 : 0.072;
+    const baseThk = isX ? 0.148 : 0.138;
+    const baseZ0 = isX ? 0.0 : 0.003;
+    const baseH = isX ? 0.184 : 0.177;
+    const capThk = isX ? 0.156 : 0.144;
+    const capZ0 = height - BASE + (isX ? 0.0 : 0.003);
+    const capH = isX ? 0.082 : 0.076;
 
     const wallRoot = new THREE.Group();
     this.root.add(wallRoot);
@@ -266,32 +282,49 @@ export class CutawayBuilding {
     for (const [a, b] of merged) {
       if (a > cursor) solids.push([cursor, a]);
       const lintel = bridge && a < -12.6 && -12.6 < b ? 2.73 : 1.72;
-      this.panel(upper, axis, plane, a, b, lintel - BASE, height - lintel, 'pine', 'plaster');
+      // Bury lintel ends cleanly inside flanking 0.09-wide jamb posts so doorway sides NEVER z-fight!
+      const lintelLo = a > lo + 0.02 ? a - 0.042 : a + 0.004;
+      const lintelHi = b < hi - 0.02 ? b + 0.042 : b - 0.004;
+      const lintelH = Math.max(0.01, height - lintel - 0.004);
+      this.panel(upper, axis, plane, lintelLo, lintelHi, lintel - BASE, lintelH, 'pine', 'plaster', false, panelThk);
       if (lintel > 2 && plane === -12) {
-        this.panel(lower, axis, plane, a, b, 0, 0.18, 'wood_dark', 'wood');
-        this.panel(upper, axis, plane, a, b, 0, 0.52, '#7a5438', 'wainscot');
-        this.panel(upper, axis, plane, a, b, 0.52, 1.08, 'pine', 'plaster');
+        this.panel(lower, axis, plane, lintelLo, lintelHi, baseZ0, baseH, 'wood_dark', 'wood', false, baseThk);
+        this.panel(upper, axis, plane, lintelLo, lintelHi, 0.002, 0.518, '#7a5438', 'wainscot', false, panelThk);
+        this.panel(upper, axis, plane, lintelLo, lintelHi, 0.524, 1.076, 'pine', 'plaster', false, panelThk);
       }
       cursor = b;
     }
     if (cursor < hi) solids.push([cursor, hi]);
 
     for (const [a, b] of solids) {
-      this.panel(lower, axis, plane, a, b, 0, 0.18, 'wood_dark', 'wood');
-      this.panel(upper, axis, plane, a, b, 0, 0.52, '#7a5438', 'wainscot');
-      this.panel(upper, axis, plane, a, b, 0.52, height - BASE - 0.52, 'pine', 'plaster');
-      for (const pPos of [a + 0.045, b - 0.045]) {
+      const span = b - a;
+      this.panel(lower, axis, plane, a, b, baseZ0, baseH, 'wood_dark', 'wood', false, baseThk);
+      if (span <= 0.185) {
+        // Narrow solid pier: single full-span timber post (avoids overlapping twin posts!)
         const pt: [number, number, number] =
-          axis === 'x' ? [pPos, plane, (height - BASE) * 0.5] : [plane, pPos, (height - BASE) * 0.5];
-        const sz: [number, number, number] =
-          axis === 'x' ? [0.09, 0.21, height - BASE] : [0.21, 0.09, height - BASE];
+          axis === 'x' ? [(a + b) * 0.5, plane, postZ0 + postH * 0.5] : [plane, (a + b) * 0.5, postZ0 + postH * 0.5];
+        const sz: [number, number, number] = axis === 'x' ? [span, postThk, postH] : [postThk, span, postH];
         f.box(upper, pt, sz, 'wood_dark', { tex: 'wood', castShadow: false });
+      } else {
+        // Inset wainscot, plaster, and chair rail cleanly inside the 0.09-wide end posts:
+        // zero coplanar faces at doorway jambs, wall ends, or corners, and zero hairline gaps!
+        const fillLo = a + 0.045;
+        const fillHi = b - 0.045;
+        this.panel(upper, axis, plane, fillLo, fillHi, 0.002, 0.518, '#7a5438', 'wainscot', false, panelThk);
+        this.panel(upper, axis, plane, fillLo, fillHi, 0.524, Math.max(0.01, height - BASE - 0.528), 'pine', 'plaster', false, panelThk);
+        for (const pPos of [a + 0.045, b - 0.045]) {
+          const pt: [number, number, number] =
+            axis === 'x' ? [pPos, plane, postZ0 + postH * 0.5] : [plane, pPos, postZ0 + postH * 0.5];
+          const sz: [number, number, number] = axis === 'x' ? [0.09, postThk, postH] : [postThk, 0.09, postH];
+          f.box(upper, pt, sz, 'wood_dark', { tex: 'wood', castShadow: false });
+        }
+        const railPt: [number, number, number] =
+          axis === 'x' ? [(fillLo + fillHi) * 0.5, plane, 0.52] : [plane, (fillLo + fillHi) * 0.5, 0.52];
+        const railSz: [number, number, number] = axis === 'x' ? [fillHi - fillLo, railThk, railH] : [railThk, fillHi - fillLo, railH];
+        f.box(upper, railPt, railSz, 'gold', { tex: 'metal', metal: true, castShadow: false });
       }
-      const railPt: [number, number, number] = axis === 'x' ? [(a + b) * 0.5, plane, 0.52] : [plane, (a + b) * 0.5, 0.52];
-      const railSz: [number, number, number] = axis === 'x' ? [b - a, 0.195, 0.075] : [0.195, b - a, 0.075];
-      f.box(upper, railPt, railSz, 'gold', { tex: 'metal', metal: true, castShadow: false });
     }
-    this.panel(upper, axis, plane, lo, hi, height - BASE, 0.08, 'wood_light', 'wood');
+    this.panel(upper, axis, plane, lo, hi, capZ0, capH, 'wood_light', 'wood', false, capThk);
 
     // Exterior snow windows with shutters & warm window candle
     if (exterior && !(axis === 'x' && (plane === 8.6 || plane === -1.7))) {
@@ -306,8 +339,8 @@ export class CutawayBuilding {
         upper.add(w);
         f.box(w, [0, -0.105, 0], [1.34, 0.08, 1.08], 'wood_dark', { tex: 'wood', castShadow: false });
         f.box(w, [0, -0.155, 0], [1.14, 0.025, 0.90], '#ffffff', { tex: 'frosted_glass', castShadow: false });
-        f.box(w, [0, -0.18, 0], [0.048, 0.025, 0.90], 'cream', { castShadow: false });
-        f.box(w, [0, -0.18, 0], [1.14, 0.025, 0.048], 'cream', { castShadow: false });
+        f.box(w, [0, -0.180, 0], [0.048, 0.025, 0.90], 'cream', { castShadow: false });
+        f.box(w, [0, -0.177, 0], [1.14, 0.021, 0.048], 'cream', { castShadow: false });
         f.box(w, [0, -0.19, -0.48], [1.44, 0.22, 0.095], 'snow', { tex: 'snow', castShadow: false });
         f.box(w, [0, -0.14, 0.55], [1.44, 0.14, 0.10], 'wood_light', { tex: 'wood', castShadow: false });
         for (const sign of [-1, 1]) {
