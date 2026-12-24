@@ -1302,7 +1302,10 @@ export class WorkshopUI {
     const itemsHtml = Object.entries(C.research)
       .map(([feature, r]) => {
         const owned = s.researched.includes(feature);
-        const installed = owned && Object.values(s.groups).every((g) => g.features.includes(feature));
+        const groups = Object.values(s.groups);
+        const installed = owned && groups.length > 0 && groups.every((g) => g.features.includes(feature));
+        const rollingNow = s.rollout?.feature === feature;
+        const rebuildingNow = (s.rebuilding_rollouts ?? []).includes(feature);
         const rname = glossary.researchName(feature);
         const tag = glossary.researchTag(feature, RESEARCH_TAGS[feature] ?? r.desc);
         const ic = RESEARCH_ICONS[feature] ?? 'research_tray';
@@ -1314,6 +1317,26 @@ export class WorkshopUI {
                 <span class="badge ok">ACTIVE</span>
               </div>
               <div class="card-desc" style="color:#9fb8a5">${esc(tag)}</div>
+            </div>`;
+        }
+        if (rollingNow) {
+          return `
+            <div class="card selected">
+              <div class="card-row">
+                <div class="card-head">${iconHtml(ic)} ${esc(rname)}</div>
+                <span class="badge">ROLLING OUT</span>
+              </div>
+              <div class="card-desc" style="color:#d9e8cb">${esc(tag)}</div>
+            </div>`;
+        }
+        if (rebuildingNow) {
+          return `
+            <div class="card selected">
+              <div class="card-row">
+                <div class="card-head">${iconHtml(ic)} ${esc(rname)}</div>
+                <span class="badge">REBUILDING</span>
+              </div>
+              <div class="card-desc" style="color:#f4b08e">${esc(tag)}</div>
             </div>`;
         }
         if (owned) {

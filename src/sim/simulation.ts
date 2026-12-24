@@ -250,6 +250,7 @@ export class Simulation {
   latest_build: number | string = 0;
   rollout: RolloutRecord | null = null;
   pending_rollouts: string[] = [];
+  rebuilding_rollouts: string[] = [];
   manual_rollout = false;
   rollout_strategy: RolloutStrategy = 'canary';
   probes: Record<string, ProbeRecord> = {};
@@ -750,7 +751,10 @@ export class Simulation {
 
   deployedFeatures(): string[] {
     return this.researched.filter(
-      (f) => !this.pending_rollouts.includes(f) && (!this.rollout || this.rollout.feature !== f),
+      (f) =>
+        !this.pending_rollouts.includes(f) &&
+        !this.rebuilding_rollouts.includes(f) &&
+        (!this.rollout || this.rollout.feature !== f),
     );
   }
 
@@ -2175,7 +2179,14 @@ export class Simulation {
     } else if (kind === 'start_rollout') {
       if (this.rollout) throw new Error('Wait for the current rollout to finish.');
       const feature: string | undefined = data.feature ?? this.pending_rollouts[0];
-      if (!feature || !this.pending_rollouts.includes(feature)) {
+      const isStraggler = Boolean(
+        feature &&
+          this.researched.includes(feature) &&
+          PRESS_ROLLOUT_FEATURES.has(feature) &&
+          !this.rebuilding_rollouts.includes(feature) &&
+          Object.values(this.groups).some((g) => !g.features.includes(feature)),
+      );
+      if (!feature || (!this.pending_rollouts.includes(feature) && !isStraggler)) {
         throw new Error('No works disk is awaiting rollout.');
       }
       const strategy: RolloutStrategy = data.strategy ?? this.rollout_strategy;
@@ -2549,9 +2560,17 @@ export class Simulation {
   }
 
   beginRollout(feature: string, strategy?: RolloutStrategy | null, canaryUnit?: string | null): void {
-    const pIdx = this.pending_rollouts.indexOf(feature);
-    if (pIdx !== -1) this.pending_rollouts.splice(pIdx, 1);
-    const units = this.rolloutUnits();
+    this.pending_rollouts = this.pending_rollouts.filter((f) => f !== feature);
+    this.rebuilding_rollouts = this.rebuilding_rollouts.filter((f) => f !== feature);
+    const missingGids = Object.keys(this.groups).filter((gid) => !this.groups[gid].features.includes(feature));
+    if (missingGids.length === 0) {
+      this.say(`${C.research[feature].name} is already active across all presses!`, 'research');
+      this.startResearch();
+      return;
+    }
+    const units = this.rolloutUnits()
+      .map(([uid, gids]) => [uid, gids.filter((gid) => !this.groups[gid].features.includes(feature))] as [string, string[]])
+      .filter(([, gids]) => gids.length > 0);
     let strat: RolloutStrategy = strategy ?? (!this.manual_rollout ? 'fleet' : this.rollout_strategy);
     if (strat === 'canary' && units.length < 2) strat = 'fleet';
     if (strat === 'rolling' && units.length < 2) strat = 'fleet';
@@ -2564,7 +2583,7 @@ export class Simulation {
     let targetGids: string[];
     let remaining: string[][];
     if (strat === 'fleet') {
-      targetGids = Object.keys(this.groups);
+      targetGids = missingGids;
       remaining = [];
     } else {
       const chosen = canaryUnit ? units.find((u) => u[0] === canaryUnit) ?? units[0] : units[0];
@@ -2590,7 +2609,7 @@ export class Simulation {
       remaining_waves: remaining,
       wave_idx: 0,
       done_gids: 0,
-      total_gids: Object.keys(this.groups).length,
+      total_gids: missingGids.length,
       start: this.now,
       end: this.now + 10,
       probe_id: null,
@@ -2614,8 +2633,15 @@ export class Simulation {
 
   advanceRolloutWave(r: RolloutRecord): void {
     r.done_gids = Math.min(r.total_gids ?? Object.keys(this.groups).length, (r.done_gids ?? 0) + r.active_gids.length);
-    while (r.remaining_waves.length > 0) {
-      const wave = r.remaining_waves[0].filter((gid) => gid in this.groups);
+    while (true) {
+      // Before finishing, catch ANY straggler presses built or reconfigured mid-rollout so no machine is left behind!
+      if (r.remaining_waves.length === 0) {
+        const stragglers = Object.keys(this.groups).filter((gid) => !this.groups[gid].features.includes(r.feature));
+        if (stragglers.length === 0) break;
+        r.remaining_waves.push(stragglers);
+        r.total_gids = Math.max(r.total_gids ?? 0, r.done_gids + stragglers.length);
+      }
+      const wave = r.remaining_waves[0].filter((gid) => gid in this.groups && !this.groups[gid].features.includes(r.feature));
       if (wave.length === 0) {
         r.remaining_waves.shift();
         continue;
@@ -2647,6 +2673,8 @@ export class Simulation {
       return;
     }
     this.latest_build = r.build;
+    this.pending_rollouts = this.pending_rollouts.filter((f) => f !== r.feature);
+    this.rebuilding_rollouts = this.rebuilding_rollouts.filter((f) => f !== r.feature);
     this.rollout = null;
     this.metrics.rollouts_succeeded = (this.metrics.rollouts_succeeded ?? 0) + 1;
     this.say(`${C.research[r.feature].name} verified and active across all presses!`, 'research');
@@ -2853,9 +2881,8 @@ export class Simulation {
         this.advanceRolloutWave(r);
       } else {
         this.latest_build = r.build;
-        this.rollout = null;
-        this.metrics.rollouts_succeeded = (this.metrics.rollouts_succeeded ?? 0) + 1;
-        this.startResearch();
+        // Sweep via advanceRolloutWave so any press built mid-fleet-rollout also receives the verified feature!
+        this.advanceRolloutWave(r);
       }
     } else if (kind === 'canary_soak_done') {
       const r = this.rollout;
@@ -2899,15 +2926,20 @@ export class Simulation {
       this.advanceRolloutWave(r);
     } else if (kind === 'rollback_done') {
       this.rollout = null;
+      if (d.feature && !this.rebuilding_rollouts.includes(d.feature)) {
+        this.rebuilding_rollouts.push(d.feature);
+      }
       this.schedule(this.now + 20, 'rebuild', d);
       this.startResearch();
     } else if (kind === 'rebuild') {
       if (this.rollout) {
         this.schedule(this.now + 1, 'rebuild', d);
       } else if (this.manual_rollout && this.rolloutUnits().length >= 2) {
+        this.rebuilding_rollouts = this.rebuilding_rollouts.filter((f) => f !== d.feature);
         if (!this.pending_rollouts.includes(d.feature)) this.pending_rollouts.push(d.feature);
         this.say(`Rebuilt ${C.research[d.feature].name} disk is ready to roll out!`, 'rollout');
       } else {
+        this.rebuilding_rollouts = this.rebuilding_rollouts.filter((f) => f !== d.feature);
         this.beginRollout(d.feature, d.strategy);
       }
     } else if (kind === 'dispatch') {
@@ -3688,6 +3720,14 @@ export class Simulation {
       obj.shipping_log = [];
     }
     if (!obj.pending_rollouts) obj.pending_rollouts = [];
+    if (!obj.rebuilding_rollouts) obj.rebuilding_rollouts = [];
+    // Clean up any stale pending_rollouts entries that are already installed across every press
+    const loadedGroups = Object.values(obj.groups ?? {}) as GroupRecord[];
+    if (loadedGroups.length > 0) {
+      obj.pending_rollouts = obj.pending_rollouts.filter(
+        (f: string) => !loadedGroups.every((g) => g.features.includes(f)),
+      );
+    }
     if (obj.manual_rollout === undefined) obj.manual_rollout = false;
     if (!obj.rollout_strategy) obj.rollout_strategy = 'canary';
     if (!obj.probes) obj.probes = {};
