@@ -1039,10 +1039,17 @@ export class WorkshopUI {
 
     // Physical Cabinet Slot Grid (exact 8-column map matching the 3D press cabinet!)
     const [W, WS] = groupWeightWorkspace(g.model, g.precision, g.role, T, g.experts ?? [], hw.capacity);
+    const slotGlyphs = [
+      '<svg class="slot-sym" viewBox="0 0 16 16" aria-hidden="true"><polygon points="8,1 10.2,5.6 15.2,6.2 11.5,9.7 12.5,14.8 8,12.3 3.5,14.8 4.5,9.7 0.8,6.2 5.8,5.6" fill="currentColor"/></svg>',
+      '<svg class="slot-sym" viewBox="0 0 16 16" aria-hidden="true"><polygon points="8,1 3,6.8 5.5,6.8 2,11.6 6.5,11.6 6.5,15 9.5,15 9.5,11.6 14,11.6 10.5,6.8 13,6.8" fill="currentColor"/></svg>',
+      '<svg class="slot-sym" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5C5.2 1.5 3.6 4.2 3.3 8.5L1.8 11.5V13H14.2V11.5L12.7 8.5C12.4 4.2 10.8 1.5 8 1.5ZM6.5 13.8A1.5 1.5 0 0 0 9.5 13.8Z" fill="currentColor"/></svg>',
+      '<svg class="slot-sym" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 14.3L6.9 13.3C3.1 9.8 1 7.9 1 5.4C1 3.4 2.6 1.8 4.6 1.8C5.8 1.8 7 2.4 8 3.4C9 2.4 10.2 1.8 11.4 1.8C13.4 1.8 15 3.4 15 5.4C15 7.9 12.9 9.8 9.1 13.3L8 14.3Z" fill="currentColor"/></svg>',
+    ];
     const slotCellsHtml = this.showSlotGrid
       ? Array.from({ length: hw.capacity }, (_, slotIdx) => {
           let bg = '#536b61';
           let freeCls = 'free';
+          let symHtml = '';
           if (slotIdx < W) {
             bg = '#b88652';
             freeCls = '';
@@ -1054,16 +1061,19 @@ export class WorkshopUI {
             const p = g.pages[kvI * T];
             if (p?.kind === 'LIVE_KV') {
               bg = '#d65e36';
-              freeCls = '';
+              freeCls = 'kv-filled';
             } else if (p?.kind === 'RESERVED_KV') {
               bg = '#e8b638';
               freeCls = '';
             } else if (p?.kind === 'IDLE_PREFIX') {
               bg = '#2f9658';
-              freeCls = '';
+              freeCls = 'kv-filled';
+            }
+            if (p?.values && p.values.length > 0) {
+              symHtml = p.values.map((v) => slotGlyphs[((v % 4) + 4) % 4]).join('');
             }
           }
-          return `<button class="slot-cell ${freeCls}" data-slot="${slotIdx}" style="background:${bg}">${slotIdx + 1}</button>`;
+          return `<button class="slot-cell ${freeCls}" data-slot="${slotIdx}" style="background:${bg}">${symHtml ? `<span class="slot-syms">${symHtml}</span>` : slotIdx + 1}</button>`;
         }).join('')
       : '';
 

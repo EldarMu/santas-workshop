@@ -1165,7 +1165,7 @@ class WorkshopSite {
       fl.mesh.position.x = fl.bx + 0.012 * f2;
     }
 
-    const detailClose = film < 40;
+    const detailClose = film < 54;
     for (let i = 0; i < 8; i++) {
       this.ensurePressRoom(i, sim);
       const pr = this.presses.get(i);

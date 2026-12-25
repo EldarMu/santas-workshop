@@ -338,7 +338,10 @@ export class Press {
     for (const im of [this.ceramicInst, this.latchInst, this.safetyInst, this.heatInst, this.tagInst, this.tag2Inst]) {
       im.castShadow = false;
       im.receiveShadow = false;
+      im.frustumCulled = false;
     }
+    this.tagInst.setColorAt(0, makeColor('paper'));
+    if (this.tagInst.instanceColor) this.tagInst.instanceColor.needsUpdate = true;
 
     this.cubbyCloseGroup = new THREE.Group();
     this.root.add(this.cubbyCloseGroup);
@@ -372,7 +375,8 @@ export class Press {
       numGeo,
       new THREE.MeshBasicMaterial({ map: numTex, transparent: true, depthWrite: false }),
     );
-    this.numberPlate.position.set(0, 0.118, centerZ);
+    this.numberPlate.position.set(0, 0.108, centerZ);
+    this.numberPlate.renderOrder = 2;
     this.cubbyCloseGroup.add(this.numberPlate);
 
     // 3D Impressed wish-symbol & model-emblem InstancedMeshes (close-up cabinet stamps!)
@@ -390,6 +394,10 @@ export class Press {
       const sm = new THREE.InstancedMesh(sgeo, whiteMat, maxN);
       sm.castShadow = false;
       sm.receiveShadow = false;
+      sm.frustumCulled = false;
+      // Pre-allocate instanceColor buffer before first WebGL draw so dynamic count 0 -> N always renders!
+      sm.setColorAt(0, makeColor('cream'));
+      if (sm.instanceColor) sm.instanceColor.needsUpdate = true;
       sm.count = 0;
       this.stampMeshes[k] = sm;
       this.cubbyCloseGroup.add(sm);
@@ -775,7 +783,7 @@ export class Press {
       stampCounts[key] = idx + 1;
       this.dummy.position.set(x, y, z);
       this.dummy.rotation.set(0, 0, 0);
-      this.dummy.scale.set(sc, sc, sc);
+      this.dummy.scale.set(sc, sc * 2.2, sc);
       this.dummy.updateMatrix();
       sm.setMatrixAt(idx, this.dummy.matrix);
       this.tmpColor.copy(makeColor(colName));
@@ -886,21 +894,22 @@ export class Press {
         this.dummy.updateMatrix();
         this.tag2Inst.setMatrixAt(i, this.dummy.matrix);
 
-        // 3D Impressed emblems (weights / workspace) & wish symbols (KV pages)!
+        // 3D Impressed emblems (weights / workspace) & crisp high-contrast wish symbols (KV pages)!
         if (weight) {
           if (tileExpert !== null) {
-            pushStamp(`wish${tileExpert % 4}`, tp.x, 0.123, tp.z + 0.015, 0.060, exCols[tileExpert % 4]);
+            pushStamp(`wish${tileExpert % 4}`, tp.x, 0.120, tp.z + 0.012, 0.068, exCols[tileExpert % 4]);
           } else {
-            pushStamp(g.model, tp.x, 0.123, tp.z + 0.015, 0.062, 'wood_dark');
+            pushStamp(g.model, tp.x, 0.120, tp.z + 0.012, 0.066, 'wood_dark');
           }
         } else if (workspace) {
-          pushStamp('workspace', tp.x, 0.123, tp.z + 0.015, 0.056, 'gold');
+          pushStamp('workspace', tp.x, 0.120, tp.z + 0.012, 0.060, 'gold');
         } else if (page && page.values && page.values.length > 0) {
           const vals = page.values;
-          const sc = vals.length === 1 ? 0.060 : 0.047;
+          const sc = vals.length === 1 ? 0.072 : 0.054;
+          const stampCol = kind === 'FREE' || kind === 'RESERVED_KV' ? 'wood_dark' : 'cream';
           for (let j = 0; j < vals.length; j++) {
-            const ox = (j - (vals.length - 1) * 0.5) * 0.13;
-            pushStamp(`wish${((vals[j] % 4) + 4) % 4}`, tp.x + ox, 0.123, tp.z + 0.015, sc, 'wood_light');
+            const ox = (j - (vals.length - 1) * 0.5) * 0.135;
+            pushStamp(`wish${((vals[j] % 4) + 4) % 4}`, tp.x + ox, 0.120, tp.z + 0.010, sc, stampCol);
           }
         }
       }
