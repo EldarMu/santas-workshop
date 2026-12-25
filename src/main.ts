@@ -110,7 +110,6 @@ class WorkshopWebApp implements UIHost {
   private portraitDismissed = false;
   private inGame = false;
   private touchTooltipUntil = 0;
-  private autoPausedByHidden = false;
 
   // Simulation playback state
   private speed = 0;
@@ -1011,20 +1010,12 @@ class WorkshopWebApp implements UIHost {
       { capture: true, passive: true },
     );
 
-    // Auto-pause & cleanly suspend audio when locking phone or switching tabs
+    // Cleanly suspend/resume audio when tab is hidden without auto-pausing the workshop
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         this.audio.suspend();
-        if (this.speed > 0 && !this.ui.isModal()) {
-          this.autoPausedByHidden = true;
-          this.setSpeed(0);
-        }
       } else {
         this.audio.resume();
-        if (this.autoPausedByHidden) {
-          this.autoPausedByHidden = false;
-          this.tell(this.isTouchMode() ? t('notices.autoPausedTouch') : t('notices.autoPausedDesktop'));
-        }
       }
     });
 
