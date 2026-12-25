@@ -38,6 +38,8 @@ export interface UIHost {
   setWorkshopName(name: string): void;
   setDifficulty(diff: DifficultyKey): void;
   setLanguage(code: LocaleCode): void;
+  isTouchMode(): boolean;
+  focusRoom(roomIdx: number, siteKey?: SiteKey): void;
   startFreshCampaign(startRunning: boolean, showGuide?: boolean): void;
   resumeSavedCampaign(): void;
   continueSandbox(): void;
@@ -161,6 +163,7 @@ export class WorkshopUI {
   selectedExtraExperts: number[] = [];
 
   private showFineTuning = false;
+  private showSlotGrid = false;
   private confirmUninstallGpu: number | null = null;
   private lbDiff: DifficultyKey | 'all' = 'all';
   private lbSort: 'score' | 'first_toy' | 'between_toys' = 'score';
@@ -245,6 +248,7 @@ export class WorkshopUI {
     this.lastPanelHtmlSig = '';
     this.inspectorEl.classList.add('hidden');
     this.modalBackdrop.classList.add('hidden');
+    document.documentElement.classList.remove('inspector-open');
   }
 
   update(nowSec: number): void {
@@ -266,6 +270,7 @@ export class WorkshopUI {
     if (this.isModal()) {
       this.inspectorEl.classList.add('hidden');
       this.modalBackdrop.classList.remove('hidden');
+      document.documentElement.classList.remove('inspector-open');
       if (this.kind === 'start') this.renderStartModal();
       else if (this.kind === 'guide') this.renderGuideModal();
       else if (this.kind === 'ending') this.renderEndingModal();
@@ -275,6 +280,7 @@ export class WorkshopUI {
 
     this.modalBackdrop.classList.add('hidden');
     this.inspectorEl.classList.remove('hidden');
+    document.documentElement.classList.add('inspector-open');
     const prevScroll = preserveScroll ? this.inspectorEl.querySelector('.insp-body')?.scrollTop ?? 0 : 0;
 
     if (this.readOnly && ['build', 'research', 'assign', 'master', 'router', 'cutter'].includes(this.kind)) {
@@ -298,7 +304,7 @@ export class WorkshopUI {
     }
   }
 
-  private setInspector(title: string, icon: string, bodyHtml: string): HTMLElement {
+  private setInspector(title: string, icon: string, bodyHtml: string, footerHtml = ''): HTMLElement {
     this.inspectorEl.innerHTML = `
       <div class="insp-header">
         <div class="insp-title-wrap">
@@ -308,6 +314,7 @@ export class WorkshopUI {
         <button class="insp-close" id="insp-close-btn" title="${esc(t('panels.closeTooltip'))}">×</button>
       </div>
       <div class="insp-body">${bodyHtml}</div>
+      ${footerHtml ? `<div class="insp-footer">${footerHtml}</div>` : ''}
     `;
     this.inspectorEl.querySelector('#insp-close-btn')!.addEventListener('click', () => {
       this.host.playClick();
@@ -548,8 +555,8 @@ export class WorkshopUI {
         <div class="card" style="background:rgba(17,44,39,0.92)">
           <div class="section-label" style="margin:0 0 4px">${esc(t('guide.controlsHeading'))}</div>
           <div class="card-desc" style="color:var(--cream);line-height:1.55">
-            ${esc(t('guide.controlsCamera'))}<br/>
-            ${esc(t('guide.controlsWorkshop'))}
+            ${esc(this.host.isTouchMode() ? t('guide.controlsTouchCamera') : t('guide.controlsCamera'))}<br/>
+            ${esc(this.host.isTouchMode() ? t('guide.controlsTouchWorkshop') : t('guide.controlsWorkshop'))}
           </div>
         </div>
 
@@ -930,7 +937,52 @@ export class WorkshopUI {
         ? tm(tech, 'press.slotElastic', 'press.slotElasticTech')
         : tm(tech, 'press.slotBounded', 'press.slotBoundedTech');
 
+    // Quick Room Switcher across all built rooms (1-thumb jump without closing Press Drawer!)
+    const builtIds = s.gpus.filter((gp) => gp.status !== 'EMPTY').map((gp) => gp.id);
+    const curPos = builtIds.indexOf(gpuId);
+    const prevRoomId = builtIds.length > 1 ? builtIds[(curPos - 1 + builtIds.length) % builtIds.length] : null;
+    const nextRoomId = builtIds.length > 1 ? builtIds[(curPos + 1) % builtIds.length] : null;
+
+    // Physical Cabinet Slot Grid (exact 8-column map matching the 3D press cabinet!)
+    const [W, WS] = groupWeightWorkspace(g.model, g.precision, g.role, T, g.experts ?? [], hw.capacity);
+    const slotCellsHtml = this.showSlotGrid
+      ? Array.from({ length: hw.capacity }, (_, slotIdx) => {
+          let bg = '#536b61';
+          let freeCls = 'free';
+          if (slotIdx < W) {
+            bg = '#b88652';
+            freeCls = '';
+          } else if (slotIdx < W + WS) {
+            bg = '#c88052';
+            freeCls = '';
+          } else {
+            const kvI = slotIdx - W - WS;
+            const p = g.pages[kvI * T];
+            if (p?.kind === 'LIVE_KV') {
+              bg = '#d65e36';
+              freeCls = '';
+            } else if (p?.kind === 'RESERVED_KV') {
+              bg = '#e8b638';
+              freeCls = '';
+            } else if (p?.kind === 'IDLE_PREFIX') {
+              bg = '#2f9658';
+              freeCls = '';
+            }
+          }
+          return `<button class="slot-cell ${freeCls}" data-slot="${slotIdx}" style="background:${bg}">${slotIdx + 1}</button>`;
+        }).join('')
+      : '';
+
     const html = `
+      ${
+        builtIds.length > 1
+          ? `<div class="room-switcher">
+              <button id="btn-prev-room" class="vbtn" title="${esc(t('press.prevRoom'))}">◀</button>
+              <div class="room-switcher-label">${esc(tm(tech, 'press.roomHeader', 'press.roomHeaderTech', { r: gpuId + 1, hw: glossary.hwName(gpu.hardware) }))} (${curPos + 1}/${builtIds.length})</div>
+              <button id="btn-next-room" class="vbtn" title="${esc(t('press.nextRoom'))}">▶</button>
+            </div>`
+          : ''
+      }
       <div class="card" style="flex-direction:row;align-items:center;gap:10px">
         <img src="./assets/icons/${HW_ICONS[gpu.hardware]}.png" alt="" style="width:40px;height:40px;object-fit:contain" />
         <div style="flex:1;min-width:0">
@@ -957,6 +1009,22 @@ export class WorkshopUI {
           .map(([lbl, cnt]) => `${esc(lbl)} ${Math.round(cnt)}`)
           .join(' · ')}
       </div>
+
+      <button id="btn-slot-grid-toggle" class="vbtn ${this.showSlotGrid ? 'sel' : ''}" style="width:100%">
+        ${esc(
+          this.showSlotGrid
+            ? tm(tech, 'press.slotGridOpen', 'press.slotGridOpenTech', { cap: hw.capacity })
+            : tm(tech, 'press.slotGridClosed', 'press.slotGridClosedTech', { cap: hw.capacity }),
+        )}
+      </button>
+      ${
+        this.showSlotGrid
+          ? `<div class="card" style="gap:6px">
+              <div class="card-desc" style="font-size:11px">${esc(tm(tech, 'press.slotGridHint', 'press.slotGridHintTech'))}</div>
+              <div class="slot-grid">${slotCellsHtml}</div>
+            </div>`
+          : ''
+      }
 
       ${
         this.readOnly
@@ -1091,6 +1159,34 @@ export class WorkshopUI {
     `;
 
     const el = this.setInspector(tm(tech, 'panels.pressTitle', 'panels.pressTitleTech'), 'hw_H200', html);
+
+    el.querySelector('#btn-prev-room')?.addEventListener('click', () => {
+      if (prevRoomId === null) return;
+      this.host.playClick();
+      this.open('press', prevRoomId, this.siteKey);
+      if (this.host.isTouchMode()) this.host.focusRoom(prevRoomId, this.siteKey);
+    });
+    el.querySelector('#btn-next-room')?.addEventListener('click', () => {
+      if (nextRoomId === null) return;
+      this.host.playClick();
+      this.open('press', nextRoomId, this.siteKey);
+      if (this.host.isTouchMode()) this.host.focusRoom(nextRoomId, this.siteKey);
+    });
+    el.querySelector('#btn-slot-grid-toggle')?.addEventListener('click', () => {
+      this.host.playClick();
+      this.showSlotGrid = !this.showSlotGrid;
+      this.render(true);
+      if (this.showSlotGrid) {
+        this.inspectorEl.querySelector('.slot-grid')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    });
+    el.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach((b) => {
+      b.addEventListener('click', () => {
+        this.host.playClick();
+        this.showSlotGrid = true;
+        this.open('tile', [gpuId, Number(b.dataset.slot)], this.siteKey);
+      });
+    });
 
     el.querySelector('#btn-ro-charts')?.addEventListener('click', () => {
       this.host.playClick();
@@ -1626,14 +1722,16 @@ export class WorkshopUI {
           : ''
       }
 
-      <div class="section-label">${esc(tm(tech, 'assign.deployHeader', 'assign.deployHeaderTech'))}</div>
+    `;
+
+    const footerHtml = `
       <button id="btn-deploy" class="vbtn sel" style="width:100%;height:40px;justify-content:flex-start" ${deployReason ? 'disabled' : ''}>
         ${iconHtml('hud_wrench')} ${esc(tm(tech, 'assign.deployBtn', 'assign.deployBtnTech'))}
       </button>
-      ${deployReason ? `<div class="card-desc" style="color:#f4b08e;font-size:11.5px">${esc(deployReason)}</div>` : ''}
+      ${deployReason ? `<div class="card-desc" style="color:#f4b08e;font-size:11.5px;line-height:1.3">${esc(deployReason)}</div>` : ''}
     `;
 
-    const el = this.setInspector(tm(tech, 'panels.assignTitle', 'panels.assignTitleTech'), 'topo_moe', html);
+    const el = this.setInspector(tm(tech, 'panels.assignTitle', 'panels.assignTitleTech'), 'topo_moe', html, footerHtml);
 
     el.querySelectorAll<HTMLButtonElement>('[data-room]').forEach((b) => {
       b.addEventListener('click', () => {

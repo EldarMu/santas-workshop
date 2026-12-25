@@ -165,7 +165,24 @@
     "goalRollout": "Next: Roll out ready Setup Disk (click or press R)",
     "goalSecondPress": "Next: Build a 2nd Toy Press ({price} Bucks · click or press B)",
     "goalResearch": "Next: Research {name} (click or press R)",
-    "goalUnlockModel": "Next: Unlock {name} ({price} Bucks · click)"
+    "goalUnlockModel": "Next: Unlock {name} ({price} Bucks · click)",
+    "rotateTitle": "Rotate for Best Workshop View",
+    "rotateDesc": "Santa’s Workshop is crafted for widescreen landscape play. Turn your phone sideways to see the whole floor!",
+    "rotateContinue": "Play in Portrait anyway",
+    "camZoomIn": "Zoom In",
+    "camZoomOut": "Zoom Out",
+    "camRotate": "Rotate Camera",
+    "camRecenter": "Recenter View",
+    "camWalls": "Cycle Walls",
+    "pauseTooltip": "Pause / Resume",
+    "speedTooltip": "Cycle Speed (1× / 2× / 4×)",
+    "audioLabel": "Audio",
+    "goalRolloutTouch": "Next: Roll out ready Setup Disk (tap here)",
+    "goalSecondPressTouch": "Next: Build a 2nd Toy Press ({price} Bucks · tap here)",
+    "goalResearchTouch": "Next: Research {name} (tap here)",
+    "goalUnlockModelTouch": "Next: Unlock {name} ({price} Bucks · tap here)",
+    "fullscreenEnter": "⛶ Fullscreen",
+    "fullscreenExit": "⛶ Exit Fullscreen"
   },
   "start": {
     "rivalSub": "90 days to grow from 1 Toy Press and out-deliver Vixen’s Mill & Snowglobe Works before Christmas.",
@@ -204,6 +221,8 @@
     "controlsHeading": "CONTROLS & SHORTCUTS",
     "controlsCamera": "Camera: WASD / Drag Pan · Mouse Wheel Zoom & Scroll · Q/E Rotate · T Tilt · V Walls · F1–F4 Sites · HOME Map",
     "controlsWorkshop": "Workshop: B Build · R Engineering · P (or M) Blueprints · C Charts · L Season · SPACE Pause · 1/2/3 Speed · X Mute · F5 Save",
+    "controlsTouchCamera": "Touch Camera: 1-Finger Drag Pan · 2-Finger Pinch Zoom · 2-Finger Twist Rotate · Right Rail Quick Controls",
+    "controlsTouchWorkshop": "Touch Workshop: Tap any Room, Press, or Station to inspect · Zoom in close to tap individual Cabinet Slots",
     "backToMenu": "← BACK TO MENU",
     "openWorkshop": "OPEN THE WORKSHOP! (1× SPEED)",
     "realTermsOn": "Real ML Terms: ON",
@@ -442,7 +461,15 @@
     "slotBounded": "Upfront Slots",
     "slotBoundedTech": "Bounded KV",
     "slotElastic": "On-Demand Slots",
-    "slotElasticTech": "Elastic KV"
+    "slotElasticTech": "Elastic KV",
+    "prevRoom": "Previous Room",
+    "nextRoom": "Next Room",
+    "slotGridOpen": "Inspect Cabinet Slots ({cap}) [▲]",
+    "slotGridClosed": "Inspect Cabinet Slots ({cap}) [▼]",
+    "slotGridOpenTech": "Inspect HBM Pages ({cap}) [▲]",
+    "slotGridClosedTech": "Inspect HBM Pages ({cap}) [▼]",
+    "slotGridHint": "Tap any Slot to inspect its Symbols and status.",
+    "slotGridHintTech": "Tap any HBM page to inspect its KV state and tokens."
   },
   "tile": {
     "backToPress": "← Back to Press (Room {r})",
@@ -837,7 +864,9 @@
     "tour5": "Wrapping Bench and collection",
     "tour6": "Engineering Bench & Setup Disks",
     "tour7": "Toy Blueprints & Floor Layouts",
-    "tour8": "Head Elf’s office & performance charts"
+    "tour8": "Head Elf’s office & performance charts",
+    "autoPausedTouch": "Paused while you were away — tap ▶ to resume.",
+    "autoPausedDesktop": "Paused while tab was hidden — press Space to resume."
   },
   "sim": {
     "firstWish": "The first Wish Letter is here. The elves take it from here.",

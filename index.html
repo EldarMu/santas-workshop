@@ -2,12 +2,21 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#0d211f" />
     <title>Santa’s Workshop — A Little Inference Magic</title>
     <link rel="icon" type="image/png" href="./assets/icons/hud_trophy.png" />
   </head>
   <body>
     <canvas id="game-canvas"></canvas>
+
+    <!-- Tactile Touch Ripple Layer -->
+    <div id="tap-ripple-layer" aria-hidden="true"></div>
 
     <!-- Loading Splash -->
     <div id="loading-overlay">
@@ -17,6 +26,25 @@
         <p id="loading-sub" class="loading-sub">A Little Inference Magic</p>
         <div class="loading-bar-track"><div id="loading-bar-fill"></div></div>
         <div id="loading-status">Warming the presses &amp; sculpting elves…</div>
+      </div>
+    </div>
+
+    <!-- Portrait Orientation Guidance Overlay (Touch / Phone Portrait Only) -->
+    <div id="rotate-overlay" class="hidden" role="dialog" aria-modal="true">
+      <div class="rotate-card">
+        <div class="rotate-phone-anim" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="60" height="60" fill="none">
+            <rect x="20" y="8" width="24" height="44" rx="4" stroke="#f2cf82" stroke-width="2.5" fill="#173a34" />
+            <circle cx="32" cy="46" r="2" fill="#f2cf82" />
+            <path d="M50 22 A18 18 0 0 1 48 44" stroke="#d5ab5f" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="3 3" />
+            <polyline points="44,41 48,45 53,41" stroke="#d5ab5f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <h2 id="rotate-title">Rotate for Best Workshop View</h2>
+        <p id="rotate-desc">
+          Santa’s Workshop is crafted for widescreen landscape play. Turn your phone sideways to see the whole floor!
+        </p>
+        <button id="btn-rotate-continue" class="vbtn gold-txt">Play in Portrait anyway</button>
       </div>
     </div>
 
@@ -46,7 +74,13 @@
             <div class="dd-sep"></div>
             <button id="btn-quality" class="dd-btn">Graphics: Auto</button>
             <button id="btn-fps-cap" class="dd-btn">FPS Limit: Auto</button>
+            <button id="btn-fullscreen" class="dd-btn hidden">⛶ Fullscreen</button>
             <div class="dd-sep"></div>
+            <div id="dd-audio-row" class="dd-audio-row">
+              <button id="btn-dd-mute" class="icon-btn" title="Mute / Unmute">🔊</button>
+              <span id="dd-audio-lbl" class="dd-audio-lbl">Audio</span>
+              <input id="dd-vol-slider" type="range" min="0" max="0.5" step="0.01" value="0.21" />
+            </div>
             <select id="sel-nav-lang" class="dd-btn dd-select" aria-label="Language"></select>
           </div>
         </div>
@@ -74,6 +108,10 @@
           <button class="vbtn spd-btn" data-speed="1">1×</button>
           <button class="vbtn spd-btn" data-speed="2">2×</button>
           <button class="vbtn spd-btn" data-speed="4">4×</button>
+        </div>
+        <div class="speed-compact">
+          <button id="btn-touch-pause" class="vbtn compact-spd-btn" title="Pause / Resume">II</button>
+          <button id="btn-touch-speed" class="vbtn compact-spd-btn" title="Cycle Speed">1×</button>
         </div>
         <div class="pill audio-pill">
           <button id="btn-mute" class="icon-btn" title="Mute / Unmute [X]">🔊</button>
@@ -107,7 +145,7 @@
     <!-- Optional FPS & Performance Meter (F7) -->
     <div id="fps-meter" class="hidden">60 FPS</div>
 
-    <!-- Bottom-Left Quick-Access Dock + Early-Game Goal Pill -->
+    <!-- Bottom-Left (Desktop) / Left-Rail (Mobile Landscape) Quick-Access Dock -->
     <div id="quick-dock">
       <button class="dock-btn" data-dock="build" title="Build Press [B]">
         <img src="./assets/icons/hw_A100.png" alt="" />
@@ -118,7 +156,7 @@
         <span class="dock-key">R</span>
         <span id="dock-rollout-dot" class="dock-dot hidden"></span>
       </button>
-      <button class="dock-btn" data-dock="assign" title="Moulds & Blueprints [P]">
+      <button class="dock-btn" data-dock="assign" title="Blueprints & Layouts [P]">
         <img src="./assets/icons/topo_moe.png" alt="" />
         <span class="dock-key">P</span>
       </button>
@@ -130,11 +168,21 @@
         <img src="./assets/icons/hud_trophy.png" alt="" />
         <span class="dock-key">L</span>
       </button>
+    </div>
 
-      <div id="goal-pill" class="pill goal-pill hidden">
-        <button id="goal-action-btn" class="goal-txt"></button>
-        <button id="goal-close-btn" class="goal-x" title="Dismiss">×</button>
-      </div>
+    <!-- Early-Game Next-Goal Pill (Independent container for clean mobile placement) -->
+    <div id="goal-pill" class="pill goal-pill hidden">
+      <button id="goal-action-btn" class="goal-txt"></button>
+      <button id="goal-close-btn" class="goal-x" title="Dismiss">×</button>
+    </div>
+
+    <!-- Touch Camera Quick Rail (Right Edge in Touch/Compact Mode; auto-hides when Inspector is open) -->
+    <div id="camera-rail" aria-label="Camera Controls">
+      <button id="btn-cam-zoom-in" class="cam-btn" title="Zoom In">+</button>
+      <button id="btn-cam-zoom-out" class="cam-btn" title="Zoom Out">−</button>
+      <button id="btn-cam-rotate" class="cam-btn" title="Rotate Camera">↻</button>
+      <button id="btn-cam-recenter" class="cam-btn" title="Recenter View">⌂</button>
+      <button id="btn-cam-walls" class="cam-btn" title="Cycle Walls">◫</button>
     </div>
 
     <!-- Hover Tooltip & Controls Footer -->
@@ -143,7 +191,7 @@
       WASD / Drag Pan · WHEEL Zoom · Q/E Rotate · B Build · R Research · P Blueprints · C Performance · L Season · SPACE Pause · 1/2/3 Speed · H Guide · F7 FPS
     </footer>
 
-    <!-- Right-Side Screen-Space Inspector -->
+    <!-- Right-Side Screen-Space Inspector (Desktop Sidebar / Mobile Landscape Side Sheet / Portrait Bottom Sheet) -->
     <aside id="inspector-panel" class="hidden"></aside>
 
     <!-- Centered Modals (Start / Guide / Ending / Leaderboard) -->

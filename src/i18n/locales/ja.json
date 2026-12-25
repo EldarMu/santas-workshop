@@ -165,7 +165,24 @@
     "goalRollout": "次へ：準備できた設定ディスクを導入しよう（クリックまたは R）",
     "goalSecondPress": "次へ：2台目のおもちゃプレスを建設しよう（{price} ウィッシュ貨 · クリックまたは B）",
     "goalResearch": "次へ：{name} を研究しよう（クリックまたは R）",
-    "goalUnlockModel": "次へ：{name} を解放しよう（{price} ウィッシュ貨 · クリック）"
+    "goalUnlockModel": "次へ：{name} を解放しよう（{price} ウィッシュ貨 · クリック）",
+    "rotateTitle": "横向きで工房を見渡そう",
+    "rotateDesc": "サンタの工房はワイド画面の横向きプレイに最適化されています。端末を横にして工房全体を見渡しましょう！",
+    "rotateContinue": "このまま縦向きで遊ぶ",
+    "camZoomIn": "ズームイン",
+    "camZoomOut": "ズームアウト",
+    "camRotate": "カメラ回転",
+    "camRecenter": "中央へ戻す",
+    "camWalls": "壁の表示切替",
+    "pauseTooltip": "一時停止 / 再開",
+    "speedTooltip": "速度切替（1× / 2× / 4×）",
+    "audioLabel": "音量",
+    "goalRolloutTouch": "次へ：完成した設定ディスクを導入しよう（ここをタップ）",
+    "goalSecondPressTouch": "次へ：2台目のプレス機を建てよう（{price} ウィッシュ貨 · タップ）",
+    "goalResearchTouch": "次へ：{name} を研究しよう（ここをタップ）",
+    "goalUnlockModelTouch": "次へ：{name} を解放しよう（{price} ウィッシュ貨 · タップ）",
+    "fullscreenEnter": "⛶ 全画面表示",
+    "fullscreenExit": "⛶ 全画面を終了"
   },
   "start": {
     "rivalSub": "90日間で1台のおもちゃプレスから工房を広げ、ヴィクセンの風車小屋とスノードーム製作所を上回ろう。",
@@ -204,6 +221,8 @@
     "controlsHeading": "操作とショートカット",
     "controlsCamera": "カメラ：WASD / ドラッグ移動 · ホイール拡大＆スクロール · Q/E 回転 · T 角度 · V 壁 · F1–F4 拠点 · HOME 全体図",
     "controlsWorkshop": "工房：B 建設 · R 研究 · P（または M）設計図 · C 統計 · L 季節 · Space 一時停止 · 1/2/3 速度 · X 消音 · F5 保存",
+    "controlsTouchCamera": "タッチカメラ：1本指ドラッグで移動 · 2本指ピンチで拡大縮小 · 2本指ひねりで回転 · 右側クイックカメラ",
+    "controlsTouchWorkshop": "タッチ操作：部屋・プレス機・各設備をタップして詳細表示 · 近づくと個別スロットも直接タップ可能",
     "backToMenu": "← メニューに戻る",
     "openWorkshop": "工房を開く！（1× 速度）",
     "realTermsOn": "実際の ML 用語：ON",
@@ -442,7 +461,15 @@
     "slotBounded": "事前確保スロット",
     "slotBoundedTech": "固定 KV 予約 (Bounded)",
     "slotElastic": "必要時確保スロット",
-    "slotElasticTech": "動的 KV ページング (Elastic)"
+    "slotElasticTech": "動的 KV ページング (Elastic)",
+    "prevRoom": "前の部屋",
+    "nextRoom": "次の部屋",
+    "slotGridOpen": "キャビネットスロット一覧（{cap}）[▲]",
+    "slotGridClosed": "キャビネットスロット一覧（{cap}）[▼]",
+    "slotGridOpenTech": "HBM ページ一覧（{cap}）[▲]",
+    "slotGridClosedTech": "HBM ページ一覧（{cap}）[▼]",
+    "slotGridHint": "各スロットをタップすると中の記号と状態を確認できます。",
+    "slotGridHintTech": "各 HBM ページをタップすると KV 状態とトークンを確認できます。"
   },
   "tile": {
     "backToPress": "← プレスに戻る（作業室 {r}）",
@@ -837,7 +864,9 @@
     "tour5": "包装台と受け取り口",
     "tour6": "技師ベンチと設定ディスク",
     "tour7": "おもちゃ設計図と工房レイアウト",
-    "tour8": "主任エルフの執務室と統計グラフ"
+    "tour8": "主任エルフの執務室と統計グラフ",
+    "autoPausedTouch": "離れていた間に一時停止しました — ▶ をタップして再開。",
+    "autoPausedDesktop": "タブが非表示の間に一時停止しました — Space で再開。"
   },
   "sim": {
     "firstWish": "最初のお願いの手紙が届きました。あとはエルフたちに任せましょう。",

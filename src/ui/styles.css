@@ -28,20 +28,106 @@ html, body {
   padding: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
   overflow: hidden;
+  overscroll-behavior: none;
   background: #182d3a;
   color: var(--cream);
   font-family: "Segoe UI", system-ui, -apple-system, "PingFang SC", "Hiragino Sans", "Noto Sans CJK SC", "Microsoft YaHei", "Malgun Gothic", sans-serif;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 #game-canvas {
   display: block;
   width: 100vw;
   height: 100vh;
+  width: 100dvw;
+  height: 100dvh;
   cursor: grab;
+  touch-action: none;
 }
 #game-canvas:active {
   cursor: grabbing;
+}
+
+/* Tactile Touch Ripple */
+#tap-ripple-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  pointer-events: none;
+  overflow: hidden;
+}
+.tap-ripple {
+  position: fixed;
+  width: 44px;
+  height: 44px;
+  margin-left: -22px;
+  margin-top: -22px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(242, 207, 130, 0.85);
+  background: rgba(242, 207, 130, 0.16);
+  transform: scale(0.35);
+  opacity: 0.95;
+  animation: tap-ripple-expand 340ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+.tap-ripple.miss {
+  border-color: rgba(183, 205, 190, 0.55);
+  background: rgba(183, 205, 190, 0.08);
+}
+@keyframes tap-ripple-expand {
+  to {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+/* Portrait Rotate Guidance Overlay */
+#rotate-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 850;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(7, 18, 17, 0.88);
+  backdrop-filter: blur(8px);
+}
+.rotate-card {
+  width: min(360px, 92vw);
+  padding: 24px 22px;
+  border-radius: 18px;
+  background: var(--panel-bg);
+  border: 2px solid var(--gold);
+  box-shadow: var(--shadow);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.rotate-phone-anim svg {
+  animation: phone-tilt-cue 2.2s ease-in-out infinite;
+  transform-origin: center;
+}
+@keyframes phone-tilt-cue {
+  0%, 15% { transform: rotate(0deg); }
+  45%, 70% { transform: rotate(-90deg); }
+  90%, 100% { transform: rotate(0deg); }
+}
+.rotate-card h2 {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: 19px;
+  color: var(--gold-bright);
+}
+.rotate-card p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--cream);
 }
 
 .hidden {
@@ -281,6 +367,14 @@ html, body {
   width: 36px;
   padding: 0;
 }
+.speed-compact {
+  display: none;
+  gap: 4px;
+}
+.compact-spd-btn {
+  min-width: 36px;
+  padding: 0 7px;
+}
 
 .audio-pill {
   padding: 0 10px;
@@ -340,6 +434,26 @@ html, body {
   appearance: auto;
   background-color: #173a34;
   color: var(--gold-bright);
+}
+.dd-audio-row {
+  display: none;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: #173a34;
+  border: 1px solid rgba(213, 171, 95, 0.45);
+}
+.dd-audio-lbl {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--cream);
+  white-space: nowrap;
+}
+#dd-vol-slider {
+  flex: 1;
+  min-width: 60px;
+  accent-color: var(--gold);
 }
 .lang-pills {
   display: flex;
@@ -492,9 +606,14 @@ html, body {
 }
 
 .goal-pill {
-  height: 40px;
-  padding: 0 10px 0 14px;
-  margin-left: 6px;
+  position: fixed;
+  bottom: 39px;
+  left: 312px;
+  z-index: 90;
+  height: auto;
+  min-height: 40px;
+  max-width: calc(100vw - 340px);
+  padding: 6px 10px 6px 14px;
 }
 .goal-txt {
   background: none;
@@ -504,14 +623,101 @@ html, body {
   font-weight: 600;
   cursor: pointer;
   padding: 0;
+  text-align: left;
+  line-height: 1.25;
 }
 .goal-x {
   background: none;
   border: none;
   color: var(--cream);
-  font-size: 16px;
+  font-size: 18px;
   cursor: pointer;
-  padding: 0 2px;
+  padding: 0 4px;
+  flex-shrink: 0;
+}
+
+/* Right-Edge Touch Camera Rail (hidden on desktop mouse unless touch/compact) */
+#camera-rail {
+  display: none;
+  position: fixed;
+  right: max(10px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 90;
+  flex-direction: column;
+  gap: 6px;
+}
+.cam-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(29, 70, 63, 0.94), rgba(17, 45, 40, 0.95));
+  border: 1.5px solid var(--gold);
+  color: var(--gold-bright);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow);
+  padding: 0;
+}
+.cam-btn:active {
+  transform: scale(0.94);
+  border-color: var(--gold-bright);
+  background: #2a6358;
+}
+
+/* Room Switcher & Interactive Cabinet Slot Grid inside Press Inspector */
+.room-switcher {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.room-switcher .vbtn {
+  height: 34px;
+  min-width: 38px;
+  padding: 0 8px;
+}
+.room-switcher-label {
+  flex: 1;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--gold-bright);
+  background: rgba(10, 25, 23, 0.65);
+  border: 1px solid rgba(213, 171, 95, 0.35);
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+.slot-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+}
+.slot-cell {
+  height: 28px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #111b19;
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: transform 0.08s, border-color 0.1s;
+}
+.slot-cell:hover, .slot-cell:active {
+  transform: scale(1.08);
+  border-color: #fff;
+  z-index: 2;
+}
+.slot-cell.free {
+  color: #e6efe8;
+  border-color: rgba(213, 171, 95, 0.3);
 }
 
 /* Hover Tooltip & Footer */
@@ -602,7 +808,8 @@ html, body {
 .insp-close:hover { color: var(--cream); }
 
 .insp-body {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   padding: 12px 14px 18px;
   display: flex;
@@ -612,6 +819,18 @@ html, body {
 .insp-body::-webkit-scrollbar { width: 7px; }
 .insp-body::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.2); }
 .insp-body::-webkit-scrollbar-thumb { background: rgba(213, 171, 95, 0.5); border-radius: 4px; }
+
+.insp-footer {
+  flex-shrink: 0;
+  position: relative;
+  z-index: 2;
+  padding: 9px 14px 11px;
+  border-top: 1.5px solid rgba(213, 171, 95, 0.72);
+  background: #0f2421;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
 
 .section-label {
   font-size: 11px;
@@ -886,17 +1105,326 @@ html, body {
   transition: width 0.25s ease;
 }
 
-/* Fix rank crown badge overlap on narrow viewports */
+/* =========================================================================
+   LANDSCAPE-FIRST HANDHELD / TOUCH RESPONSIVE LAYOUT
+   Activates cleanly via html.compact-hud / html.touch-ui (leaving desktop >940px untouched!)
+   ========================================================================= */
+
+html.compact-hud #hud-top {
+  height: 44px;
+  padding: 0 max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
+  gap: 5px;
+}
+html.compact-hud .hud-left,
+html.compact-hud .hud-center,
+html.compact-hud .hud-right {
+  gap: 5px;
+  min-width: 0;
+}
+html.compact-hud .site-block {
+  display: none;
+}
+html.compact-hud .pill {
+  height: 32px;
+  padding: 0 8px;
+  gap: 5px;
+  border-radius: 9px;
+}
+html.compact-hud .pill img {
+  width: 18px;
+  height: 18px;
+}
+html.compact-hud .cash-pill {
+  min-width: 64px;
+  font-size: 14px;
+}
+html.compact-hud .cal-pill {
+  min-width: 58px;
+  font-size: 13px;
+}
+html.compact-hud .race-pill {
+  width: clamp(92px, 16vw, 150px);
+  padding: 0 7px 0 9px;
+}
+html.compact-hud .race-crown {
+  top: -11px;
+  font-size: 8px;
+  padding: 0 3px;
+}
+html.compact-hud .vbtn {
+  height: 32px;
+  padding: 0 9px;
+  font-size: 11.5px;
+}
+html.compact-hud #btn-nav-toggle {
+  display: block;
+  text-align: left;
+  max-width: 150px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html.compact-hud .speed-group {
+  display: none;
+}
+html.compact-hud .speed-compact {
+  display: flex;
+}
+html.compact-hud .audio-pill {
+  display: none;
+}
+html.compact-hud .dd-audio-row {
+  display: flex;
+}
+html.compact-hud .dropdown {
+  top: 38px;
+  width: 244px;
+  max-height: calc(100dvh - 54px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+html.compact-hud .dd-btn {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+}
+
+/* Hide keyboard-shortcut footer on touch devices or very short embeds */
+html.touch-ui #hud-footer {
+  display: none;
+}
+@media (max-height: 520px) {
+  #hud-footer {
+    display: none;
+  }
+}
+html.touch-ui .dock-key {
+  display: none;
+}
+
+/* Left-Edge Vertical Thumb Rail in Landscape Handheld */
+html.compact-hud #quick-dock {
+  left: max(8px, env(safe-area-inset-left));
+  top: 52px;
+  bottom: auto;
+  flex-direction: column;
+  gap: 6px;
+}
+html.compact-hud .dock-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+}
+html.compact-hud .dock-btn img {
+  width: 26px;
+  height: 26px;
+}
+
+/* Alert Strip clears left dock rail */
+html.compact-hud #alert-bar {
+  top: 50px;
+  left: calc(max(8px, env(safe-area-inset-left)) + 54px);
+  flex-wrap: wrap;
+  max-width: calc(100dvw - 120px);
+}
+html.compact-hud .alert-pill {
+  height: 28px;
+  padding: 0 9px;
+  font-size: 11px;
+}
+
+/* Toast, Notice, Tooltip & Goal Pill tuned for 390px-tall landscape */
+html.compact-hud #toast-bar {
+  top: 50px;
+  max-width: calc(100dvw - 130px);
+  font-size: 12px;
+  padding: 5px 13px;
+  text-align: center;
+}
+html.compact-hud #notice-bar {
+  top: 84px;
+  max-width: calc(100dvw - 130px);
+  font-size: 11.5px;
+  text-align: center;
+}
+html.compact-hud #hover-tooltip {
+  bottom: max(10px, env(safe-area-inset-bottom));
+  font-size: 11.5px;
+  max-width: calc(100dvw - 120px);
+  text-align: center;
+}
+html.compact-hud #goal-pill {
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: max(8px, env(safe-area-inset-bottom));
+  max-width: min(440px, calc(100dvw - 126px));
+  height: auto;
+  min-height: 34px;
+  padding: 5px 10px 5px 12px;
+}
+html.compact-hud .goal-txt {
+  font-size: 11.5px;
+}
+
+/* Show Right-Edge Touch Camera Rail ONLY in Touch UI mode (never for desktop mouse embeds!) */
+html.touch-ui #camera-rail {
+  display: flex;
+}
+html.inspector-open #camera-rail {
+  display: none !important;
+}
+html.inspector-open #hover-tooltip {
+  display: none !important;
+}
+html.inspector-open.compact-hud #goal-pill,
+html.nav-open.compact-hud #goal-pill {
+  display: none !important;
+}
+
+/* Touch Side Sheet Inspector in Landscape Handheld */
+html.compact-hud #inspector-panel {
+  top: 50px;
+  right: max(6px, env(safe-area-inset-right));
+  bottom: max(6px, env(safe-area-inset-bottom));
+  width: min(368px, 48dvw);
+  max-width: calc(100dvw - 66px);
+  border-radius: 14px;
+}
+html.compact-hud .insp-header {
+  padding: 8px 11px;
+}
+html.compact-hud .insp-title {
+  font-size: 13.5px;
+}
+html.compact-hud .insp-close {
+  font-size: 24px;
+  min-width: 34px;
+  min-height: 34px;
+}
+html.compact-hud .insp-body {
+  padding: 9px 11px 14px;
+  gap: 8px;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+html.compact-hud .insp-footer {
+  padding: 8px 11px 9px;
+}
+html.touch-ui .insp-body .vbtn,
+html.compact-hud .insp-body .vbtn {
+  min-height: 38px;
+  font-size: 12px;
+}
+html.touch-ui .slot-cell {
+  height: 31px;
+  font-size: 11px;
+}
+
+/* Responsive Modals on 390px-tall Landscape Phones */
+html.compact-hud #modal-backdrop {
+  padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+}
+html.compact-hud #modal-box {
+  max-height: calc(100dvh - 14px);
+  max-width: min(720px, calc(100dvw - 20px));
+  border-radius: 14px;
+}
+html.compact-hud .modal-hero {
+  padding: 10px 14px 8px;
+}
+html.compact-hud .modal-hero h2 {
+  font-size: 16.5px;
+}
+html.compact-hud .modal-hero .sub {
+  font-size: 11px;
+}
+html.compact-hud .modal-body {
+  padding: 10px 14px 14px;
+  gap: 8px;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+html.compact-hud .award-grid {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+/* Graceful Portrait Fallback (when user taps "Play in Portrait anyway") */
+@media (orientation: portrait) and (max-width: 680px) {
+  html.compact-hud #hud-top {
+    padding: 0 max(6px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left));
+    gap: 4px;
+  }
+  html.compact-hud .hud-left,
+  html.compact-hud .hud-right {
+    gap: 4px;
+  }
+  html.compact-hud .hud-center {
+    display: none;
+  }
+  html.compact-hud .pill {
+    padding: 0 6px;
+    gap: 4px;
+  }
+  html.compact-hud .cash-pill,
+  html.compact-hud .cal-pill {
+    min-width: 0;
+    font-size: 12.5px;
+  }
+  html.compact-hud #btn-nav-toggle {
+    max-width: 88px;
+    padding: 0 6px;
+    font-size: 11px;
+  }
+  html.compact-hud .compact-spd-btn {
+    min-width: 30px;
+    padding: 0 5px;
+    font-size: 11px;
+  }
+  html.compact-hud #btn-menu {
+    padding: 0 7px;
+    font-size: 11px;
+  }
+  html.compact-hud #btn-guide {
+    display: none;
+  }
+  html.compact-hud #quick-dock {
+    top: auto;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    flex-direction: row;
+  }
+  html.compact-hud #alert-bar {
+    left: max(8px, env(safe-area-inset-left));
+    max-width: calc(100dvw - 16px);
+  }
+  html.compact-hud #goal-pill {
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 64px);
+    max-width: calc(100dvw - 20px);
+  }
+  html.compact-hud #camera-rail {
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + 64px);
+    right: max(8px, env(safe-area-inset-right));
+  }
+  html.compact-hud #inspector-panel {
+    top: auto;
+    left: 6px;
+    right: 6px;
+    bottom: max(6px, env(safe-area-inset-bottom));
+    width: auto;
+    max-width: none;
+    height: 54dvh;
+    border-radius: 16px 16px 12px 12px;
+  }
+}
+
+/* Fix rank crown badge overlap on medium laptop / split viewports */
 @media (max-width: 1160px) {
   .race-crown {
     top: -11px;
     font-size: 8px;
     padding: 0 3px;
   }
-}
-
-/* Responsive HUD compaction for smaller laptop / split viewports */
-@media (max-width: 1160px) {
   #hud-top {
     padding: 0 8px;
     gap: 5px;
@@ -935,18 +1463,7 @@ html, body {
     padding: 0 8px;
     font-size: 11.5px;
   }
-  .vol-pill input[type="range"] {
+  #vol-slider {
     width: 48px;
-  }
-}
-@media (max-width: 880px) {
-  .race-pill {
-    width: 96px;
-  }
-  .vol-pill input[type="range"] {
-    display: none;
-  }
-  .site-block {
-    min-width: 88px;
   }
 }

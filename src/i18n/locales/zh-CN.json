@@ -165,7 +165,24 @@
     "goalRollout": "下一步：安装部署就绪的配置盘（点击或按 R）",
     "goalSecondPress": "下一步：建造第 2 台玩具压机（{price} 心愿币 · 点击或按 B）",
     "goalResearch": "下一步：研发 {name}（点击或按 R）",
-    "goalUnlockModel": "下一步：解锁 {name}（{price} 心愿币 · 点击）"
+    "goalUnlockModel": "下一步：解锁 {name}（{price} 心愿币 · 点击）",
+    "rotateTitle": "请横屏畅玩工坊",
+    "rotateDesc": "圣诞老人的工坊专为宽屏横向视野打造，旋转手机即可一览整个工坊全景！",
+    "rotateContinue": "仍以竖屏继续",
+    "camZoomIn": "放大画面",
+    "camZoomOut": "缩小画面",
+    "camRotate": "旋转视角",
+    "camRecenter": "视角归中",
+    "camWalls": "切换墙体",
+    "pauseTooltip": "暂停 / 继续",
+    "speedTooltip": "切换倍速（1× / 2× / 4×）",
+    "audioLabel": "音乐音量",
+    "goalRolloutTouch": "下一步：安装就绪的配置盘（点此查看）",
+    "goalSecondPressTouch": "下一步：建造第 2 台压机（{price} 心愿币 · 点此）",
+    "goalResearchTouch": "下一步：研发 {name}（点此查看）",
+    "goalUnlockModelTouch": "下一步：解锁 {name}（{price} 心愿币 · 点此）",
+    "fullscreenEnter": "⛶ 全屏显示",
+    "fullscreenExit": "⛶ 退出全屏"
   },
   "start": {
     "rivalSub": "90 天内从 1 台玩具压机起步，在圣诞节前超越维克森磨坊与雪景球工坊。",
@@ -204,6 +221,8 @@
     "controlsHeading": "操作与快捷键",
     "controlsCamera": "镜头：WASD / 拖动平移 · 滚轮缩放与滚动 · Q/E 旋转 · T 俯角 · V 墙体 · F1–F4 站点 · HOME 总览",
     "controlsWorkshop": "工坊：B 建造 · R 研发 · P（或 M）蓝图 · C 图表 · L 圣诞季 · 空格 暂停 · 1/2/3 倍速 · X 静音 · F5 保存",
+    "controlsTouchCamera": "触控视角：单指拖动平移 · 双指捏合缩放 · 双指旋转视角 · 右侧快捷镜头栏",
+    "controlsTouchWorkshop": "触控操作：轻点车间、压机或工位即可查看 · 拉近画面可直接轻点单个压机柜格",
     "backToMenu": "← 返回菜单",
     "openWorkshop": "开启工坊！（1× 速度）",
     "realTermsOn": "真实 ML 术语：开",
@@ -442,7 +461,15 @@
     "slotBounded": "预留柜格",
     "slotBoundedTech": "定界 KV 预留",
     "slotElastic": "按需柜格",
-    "slotElasticTech": "弹性 KV 分页"
+    "slotElasticTech": "弹性 KV 分页",
+    "prevRoom": "上一车间",
+    "nextRoom": "下一车间",
+    "slotGridOpen": "查看压机柜格（{cap} 格）[▲]",
+    "slotGridClosed": "查看压机柜格（{cap} 格）[▼]",
+    "slotGridOpenTech": "查看 HBM 页网格（{cap} 页）[▲]",
+    "slotGridClosedTech": "查看 HBM 页网格（{cap} 页）[▼]",
+    "slotGridHint": "轻点任意柜格即可查看其中的心愿符号与状态。",
+    "slotGridHintTech": "轻点任意 HBM 页即可查看其 KV 状态与 Token。"
   },
   "tile": {
     "backToPress": "← 返回压机（{r} 号车间）",
@@ -837,7 +864,9 @@
     "tour5": "包装台与取货口",
     "tour6": "工程台与配置盘",
     "tour7": "玩具蓝图与产线布局",
-    "tour8": "精灵主管办公室与性能图表"
+    "tour8": "精灵主管办公室与性能图表",
+    "autoPausedTouch": "离开期间已自动暂停 — 轻点 ▶ 继续。",
+    "autoPausedDesktop": "切换标签期间已自动暂停 — 按空格键继续。"
   },
   "sim": {
     "firstWish": "第一封心愿信送到了，接下来交给精灵们吧。",

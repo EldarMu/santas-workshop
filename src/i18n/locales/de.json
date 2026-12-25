@@ -165,7 +165,24 @@
     "goalRollout": "Als Nächstes: fertige Einrichtungsdisk einbauen (Klick oder R)",
     "goalSecondPress": "Als Nächstes: 2. Spielzeugpresse bauen ({price} Taler · Klick oder B)",
     "goalResearch": "Als Nächstes: {name} erforschen (Klick oder R)",
-    "goalUnlockModel": "Als Nächstes: {name} freischalten ({price} Taler · Klick)"
+    "goalUnlockModel": "Als Nächstes: {name} freischalten ({price} Taler · Klick)",
+    "rotateTitle": "Für beste Sicht quer halten",
+    "rotateDesc": "Die Weihnachtswerkstatt ist für Querformat gestaltet. Drehe dein Smartphone quer, um die ganze Werkstatt zu sehen!",
+    "rotateContinue": "Trotzdem im Hochformat spielen",
+    "camZoomIn": "Hineinzoomen",
+    "camZoomOut": "Herauszoomen",
+    "camRotate": "Kamera drehen",
+    "camRecenter": "Werkstatt zentrieren",
+    "camWalls": "Wände umschalten",
+    "pauseTooltip": "Pause / Weiter",
+    "speedTooltip": "Tempo wechseln (1× / 2× / 4×)",
+    "audioLabel": "Ton",
+    "goalRolloutTouch": "Als Nächstes: fertige Einrichtungsdisk ausrollen (hier tippen)",
+    "goalSecondPressTouch": "Als Nächstes: 2. Presse bauen ({price} Taler · hier tippen)",
+    "goalResearchTouch": "Als Nächstes: {name} erforschen (hier tippen)",
+    "goalUnlockModelTouch": "Als Nächstes: {name} freischalten ({price} Taler · hier tippen)",
+    "fullscreenEnter": "⛶ Vollbild",
+    "fullscreenExit": "⛶ Vollbild beenden"
   },
   "start": {
     "rivalSub": "90 Tage Zeit, um aus 1 Spielzeugpresse zu wachsen und Vixens Mühle sowie das Schneekugelwerk bis Weihnachten zu übertreffen.",
@@ -204,6 +221,8 @@
     "controlsHeading": "STEUERUNG & TASTENKÜRZEL",
     "controlsCamera": "Kamera: WASD / Ziehen · Mausrad Zoom & Scrollen · Q/E Drehen · T Kippen · V Wände · F1–F4 Orte · Pos1 Karte",
     "controlsWorkshop": "Werkstatt: B Bauen · R Forschung · P (oder M) Baupläne · C Werte · L Saison · Leertaste Pause · 1/2/3 Tempo · X Ton · F5 Speichern",
+    "controlsTouchCamera": "Touch-Kamera: 1 Finger schieben · 2 Finger zoomen & drehen · Schnellsteuerung rechts",
+    "controlsTouchWorkshop": "Touch-Werkstatt: Raum, Presse oder Station antippen · nah heranzoomen für einzelne Schrankfächer",
     "backToMenu": "← ZURÜCK ZUM MENÜ",
     "openWorkshop": "WERKSTATT ÖFFNEN! (1×)",
     "realTermsOn": "Echte ML-Begriffe: AN",
@@ -442,7 +461,15 @@
     "slotBounded": "Vorab belegte Fächer",
     "slotBoundedTech": "Feste KV-Reservierung",
     "slotElastic": "Bedarfsfächer",
-    "slotElasticTech": "Elastisches KV-Paging"
+    "slotElasticTech": "Elastisches KV-Paging",
+    "prevRoom": "Vorheriger Raum",
+    "nextRoom": "Nächster Raum",
+    "slotGridOpen": "Schrankfächer prüfen ({cap}) [▲]",
+    "slotGridClosed": "Schrankfächer prüfen ({cap}) [▼]",
+    "slotGridOpenTech": "HBM-Seiten prüfen ({cap}) [▲]",
+    "slotGridClosedTech": "HBM-Seiten prüfen ({cap}) [▼]",
+    "slotGridHint": "Tippe ein Fach an, um Symbole und Zustand zu sehen.",
+    "slotGridHintTech": "Tippe eine HBM-Seite an, um KV-Status und Tokens zu sehen."
   },
   "tile": {
     "backToPress": "← Zurück zur Presse (Raum {r})",
@@ -837,7 +864,9 @@
     "tour5": "Packtisch & Ausgabe",
     "tour6": "Werkbank & Einrichtungsdisks",
     "tour7": "Spielzeugbaupläne & Werkstattaufbau",
-    "tour8": "Büro des Chefelfen & Leistungsdiagramme"
+    "tour8": "Büro des Chefelfen & Leistungsdiagramme",
+    "autoPausedTouch": "Während deiner Abwesenheit pausiert — tippe ▶ zum Fortsetzen.",
+    "autoPausedDesktop": "Im Hintergrund pausiert — drücke die Leertaste zum Fortsetzen."
   },
   "sim": {
     "firstWish": "Der erste Wunschzettel ist da. Ab jetzt übernehmen die Elfen.",

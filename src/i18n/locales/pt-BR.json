@@ -165,7 +165,24 @@
     "goalRollout": "Próximo: implante o disco de ajuste pronto (clique ou R)",
     "goalSecondPress": "Próximo: construa a 2ª prensa ({price} moedas · clique ou B)",
     "goalResearch": "Próximo: pesquise {name} (clique ou R)",
-    "goalUnlockModel": "Próximo: desbloqueie {name} ({price} moedas · clique)"
+    "goalUnlockModel": "Próximo: desbloqueie {name} ({price} moedas · clique)",
+    "rotateTitle": "Gire o celular para a horizontal",
+    "rotateDesc": "A Oficina do Papai Noel foi feita para visão ampla em modo paisagem. Gire o aparelho para ver toda a oficina!",
+    "rotateContinue": "Jogar em retrato mesmo assim",
+    "camZoomIn": "Aproximar",
+    "camZoomOut": "Afastar",
+    "camRotate": "Girar câmera",
+    "camRecenter": "Centralizar oficina",
+    "camWalls": "Alternar paredes",
+    "pauseTooltip": "Pausar / Retomar",
+    "speedTooltip": "Alternar velocidade (1× / 2× / 4×)",
+    "audioLabel": "Áudio",
+    "goalRolloutTouch": "Próximo: instale o disco de ajuste pronto (toque aqui)",
+    "goalSecondPressTouch": "Próximo: construa a 2ª prensa ({price} moedas · toque aqui)",
+    "goalResearchTouch": "Próximo: pesquise {name} (toque aqui)",
+    "goalUnlockModelTouch": "Próximo: desbloqueie {name} ({price} moedas · toque aqui)",
+    "fullscreenEnter": "⛶ Tela cheia",
+    "fullscreenExit": "⛶ Sair da tela cheia"
   },
   "start": {
     "rivalSub": "90 dias para crescer de 1 prensa de brinquedos e superar o Moinho da Vixen e a Oficina Globo de Neve antes do Natal.",
@@ -204,6 +221,8 @@
     "controlsHeading": "CONTROLES E ATALHOS",
     "controlsCamera": "Câmera: WASD / Arrastar · Roda zoom e rolagem · Q/E girar · T inclinar · V paredes · F1–F4 locais · HOME mapa",
     "controlsWorkshop": "Oficina: B construir · R engenharia · P (ou M) projetos · C gráficos · L temporada · Espaço pausar · 1/2/3 velocidade · X som · F5 salvar",
+    "controlsTouchCamera": "Câmera por toque: 1 dedo arrastar · 2 dedos pinçar zoom e girar · controles rápidos à direita",
+    "controlsTouchWorkshop": "Oficina por toque: toque em qualquer sala, prensa ou estação · aproxime para tocar nichos individuais",
     "backToMenu": "← VOLTAR AO MENU",
     "openWorkshop": "ABRIR A OFICINA! (1×)",
     "realTermsOn": "Termos reais de ML: ON",
@@ -442,7 +461,15 @@
     "slotBounded": "Nichos antecipados",
     "slotBoundedTech": "Reserva KV fixa",
     "slotElastic": "Nichos sob demanda",
-    "slotElasticTech": "Paginação KV elástica"
+    "slotElasticTech": "Paginação KV elástica",
+    "prevRoom": "Sala anterior",
+    "nextRoom": "Próxima sala",
+    "slotGridOpen": "Inspecionar nichos ({cap}) [▲]",
+    "slotGridClosed": "Inspecionar nichos ({cap}) [▼]",
+    "slotGridOpenTech": "Inspecionar páginas HBM ({cap}) [▲]",
+    "slotGridClosedTech": "Inspecionar páginas HBM ({cap}) [▼]",
+    "slotGridHint": "Toque em qualquer nicho para ver seus símbolos e estado.",
+    "slotGridHintTech": "Toque em qualquer página HBM para ver seu estado KV e tokens."
   },
   "tile": {
     "backToPress": "← Voltar à prensa (Sala {r})",
@@ -837,7 +864,9 @@
     "tour5": "Bancada de embrulho e retirada",
     "tour6": "Bancada de engenharia e discos de ajuste",
     "tour7": "Projetos de brinquedos e organização",
-    "tour8": "Escritório do elfo-chefe e gráficos"
+    "tour8": "Escritório do elfo-chefe e gráficos",
+    "autoPausedTouch": "Pausado enquanto você saiu — toque em ▶ para retomar.",
+    "autoPausedDesktop": "Pausado com a aba em segundo plano — pressione Espaço para retomar."
   },
   "sim": {
     "firstWish": "Chegou a primeira carta de desejos. Os elfos assumem a partir daqui.",

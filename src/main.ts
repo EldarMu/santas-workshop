@@ -2,7 +2,7 @@
  * Santa's Workshop — Standalone WebGL2 / Three.js Entry Point.
  * Wires deterministic simulation, NorthPoleWorld 3D scene, SunRig shadows,
  * 3D orthographic tilt-shift, Web Audio, localStorage persistence, quality scaling,
- * 9-language i18n, and Victorian HTML/CSS UI into one responsive 60fps loop.
+ * 9-language i18n, multi-touch handheld camera + smart picking, and Victorian HTML/CSS UI.
  */
 import * as THREE from 'three';
 import { WorkshopAudio } from './audio';
@@ -20,6 +20,8 @@ import { WorkshopUI, type UIHost } from './ui/panels';
 import './ui/styles.css';
 
 const SAVE_STORAGE_KEY = 'santas_workshop_save_v2';
+const TOUCH_SIM_PARAM =
+  typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('touchSim') === '1';
 
 function clamp(x: number, a: number, b: number): number {
   return Math.max(a, Math.min(b, x));
@@ -27,6 +29,52 @@ function clamp(x: number, a: number, b: number): number {
 function lerp(a: number, b: number, tVal: number): number {
   return a + (b - a) * tVal;
 }
+function wrapAngleDeg(deg: number): number {
+  let d = deg;
+  while (d > 180) d -= 360;
+  while (d < -180) d += 360;
+  return d;
+}
+
+interface TrackedPointer {
+  id: number;
+  x: number;
+  y: number;
+  startX: number;
+  startY: number;
+  prevX: number;
+  prevY: number;
+  pointerType: string;
+}
+
+interface PinchState {
+  dist: number;
+  angle: number;
+  midX: number;
+  midY: number;
+  twistAccum: number;
+  twistEngaged: boolean;
+}
+
+const TOUCH_PICK_PRIORITY: Record<string, number> = {
+  customer: 10,
+  router: 9,
+  buy_cutter: 9,
+  cutter: 8,
+  research: 8,
+  master: 8,
+  deploy: 8,
+  wrapping: 8,
+  stoke: 7,
+  season: 7,
+  charts: 6,
+  build: 6,
+  press: 5,
+  tile: 4,
+  tray: 4,
+  disk: 4,
+  inspect: 4,
+};
 
 class WorkshopWebApp implements UIHost {
   season!: NorthPoleSeason;
@@ -46,6 +94,7 @@ class WorkshopWebApp implements UIHost {
   // Camera & View state
   private focus = new THREE.Vector3(1, -2, 1.0);
   private targetFocus = new THREE.Vector3(1, -2, 1.0);
+  private panVelocity = new THREE.Vector3();
   private film = 21.0;
   private targetFilm = 21.0;
   private heading = 34.0;
@@ -55,8 +104,16 @@ class WorkshopWebApp implements UIHost {
   private wallMode: WallMode = 'Cutaway';
   private underground = false;
 
+  // Touch & Viewport Mode state (strictly decoupled: viewport density vs active pointer modality!)
+  private activeInputMode: 'auto' | 'touch' | 'mouse' = TOUCH_SIM_PARAM ? 'touch' : 'auto';
+  private lastPointerWasTouch = TOUCH_SIM_PARAM;
+  private portraitDismissed = false;
+  private touchTooltipUntil = 0;
+  private autoPausedByHidden = false;
+
   // Simulation playback state
   private speed = 0;
+  private lastNonZeroSpeed = 1;
   private stormMood = 0;
   private lastAutoSave = 0;
   private seasonRecorded = false;
@@ -78,9 +135,13 @@ class WorkshopWebApp implements UIHost {
     ['notices.tour8', [-7.5, 5.8, 1], 13],
   ];
 
-  // Input & Picking
+  // Input & Multi-Touch Picking
   private keys = new Set<string>();
-  private dragStart: { x: number; y: number; focus: THREE.Vector3 } | null = null;
+  private activePointers = new Map<number, TrackedPointer>();
+  private pinchState: PinchState | null = null;
+  private gestureHadMultiTouch = false;
+  private gestureMaxDragPx = 0;
+  private lastMoveMs = 0;
   private pointerNdc = new THREE.Vector2(-9, -9);
   private raycaster = new THREE.Raycaster();
   private lastPickTime = 0;
@@ -127,6 +188,7 @@ class WorkshopWebApp implements UIHost {
     this.audio = new WorkshopAudio();
     this.ui = new WorkshopUI(this);
 
+    this.syncViewportMode();
     this.applyQualityPreset();
     this.initSimulation();
     this.bindHud();
@@ -137,6 +199,37 @@ class WorkshopWebApp implements UIHost {
 
   private get sim(): Simulation {
     return this.season.player;
+  }
+
+  /** Pure input-modality detection (independent of window width so narrow desktop/itch.io mouse embeds keep desktop controls!). */
+  isTouchMode(): boolean {
+    if (TOUCH_SIM_PARAM) return true;
+    if (this.activeInputMode === 'touch') return true;
+    if (this.activeInputMode === 'mouse') return false;
+    const coarse = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+    const noHover = typeof window !== 'undefined' && Boolean(window.matchMedia?.('(hover: none)').matches);
+    return coarse && noHover;
+  }
+
+  private syncViewportMode(): void {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const touchUi = this.isTouchMode();
+    // Viewport density adapts purely to available frame shape (works for phones AND desktop itch.io embeds!)
+    const compactHud = TOUCH_SIM_PARAM || h <= 560 || w <= 940;
+
+    document.documentElement.classList.toggle('touch-ui', touchUi);
+    document.documentElement.classList.toggle('compact-hud', compactHud);
+
+    // Portrait rotate guidance ONLY on tall portrait touch viewports (never on desktop mice or compact embeds!)
+    const isPortraitPhone = touchUi && h >= 500 && h > w * 1.05;
+    if (w > h * 1.05) {
+      this.portraitDismissed = false;
+    }
+    const rotateEl = document.getElementById('rotate-overlay');
+    if (rotateEl) {
+      rotateEl.classList.toggle('hidden', !(isPortraitPhone && !this.portraitDismissed));
+    }
   }
 
   private initSimulation(): void {
@@ -200,11 +293,23 @@ class WorkshopWebApp implements UIHost {
     if (this.ui.isOpen()) this.ui.render(true);
   }
 
+  focusRoom(roomIdx: number, siteKey: SiteKey = 'player'): void {
+    if (roomIdx < 0 || roomIdx >= C.ports.length) return;
+    this.panVelocity.set(0, 0, 0);
+    const [ox, oy, oz] = SITES[siteKey].offset;
+    const [x, y] = C.ports[roomIdx];
+    // Shift slightly left on landscape side-sheet so the focused press stays clearly visible beside the right drawer!
+    const sideOffset = document.documentElement.classList.contains('compact-hud') ? 2.4 : 0;
+    this.targetFocus.set(ox + x + 5 + sideOffset, oy - y - 1, oz + 1.0);
+    this.targetFilm = clamp(this.targetFilm, 14, 34);
+  }
+
   startFreshCampaign(startRunning: boolean, showGuide = false): void {
     const sim = new Simulation({ seed: 241226, physical_visits: true });
     sim.manual_rollout = true;
     this.season = new NorthPoleSeason(sim, null, 60, null, this.selectedDifficulty);
     this.speed = startRunning && !showGuide ? 1 : 0;
+    if (this.speed > 0) this.lastNonZeroSpeed = this.speed;
     this.goalDismissed = false;
     this.seasonRecorded = false;
     this.lastToastAt = -1;
@@ -222,6 +327,7 @@ class WorkshopWebApp implements UIHost {
   resumeSavedCampaign(): void {
     this.ui.close();
     this.speed = 1;
+    this.lastNonZeroSpeed = 1;
     this.audio.unlock();
     this.updateHud();
   }
@@ -229,11 +335,13 @@ class WorkshopWebApp implements UIHost {
   continueSandbox(): void {
     this.ui.close();
     this.speed = 1;
+    this.lastNonZeroSpeed = 1;
     this.updateHud();
   }
 
   setSpeed(speed: number): void {
     this.speed = speed;
+    if (speed > 0) this.lastNonZeroSpeed = speed;
     this.audio.unlock();
     this.updateHud();
   }
@@ -251,34 +359,49 @@ class WorkshopWebApp implements UIHost {
     };
   }
 
+  private syncAllAudioDom(): void {
+    const icon = this.audio.muted || this.audio.musicVolume <= 0.001 ? '🔇' : '🔊';
+    const val = String(this.audio.muted ? 0 : this.audio.musicVolume);
+    const muteBtn = document.getElementById('btn-mute');
+    if (muteBtn) muteBtn.textContent = icon;
+    const volSlider = document.getElementById('vol-slider') as HTMLInputElement | null;
+    if (volSlider) volSlider.value = val;
+    const ddMute = document.getElementById('btn-dd-mute');
+    if (ddMute) ddMute.textContent = icon;
+    const ddVol = document.getElementById('dd-vol-slider') as HTMLInputElement | null;
+    if (ddVol) ddVol.value = val;
+  }
+
   toggleMute(): void {
     this.audio.toggleMute();
-    const volSlider = document.getElementById('vol-slider') as HTMLInputElement | null;
-    if (volSlider) volSlider.value = String(this.audio.muted ? 0 : this.audio.musicVolume);
+    this.syncAllAudioDom();
   }
 
   setMusicVolume(v: number): void {
     this.audio.setMusicVolume(v);
-    const volSlider = document.getElementById('vol-slider') as HTMLInputElement | null;
-    if (volSlider) volSlider.value = String(this.audio.muted ? 0 : this.audio.musicVolume);
+    this.syncAllAudioDom();
   }
 
   visitSite(key: SiteKey | 'santa'): void {
     this.activeSite = key;
+    this.panVelocity.set(0, 0, 0);
     this.ui.close();
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const aspectScale = aspect < 1.1 ? 0.76 : 1.0;
     if (key === 'santa') {
       this.targetFocus.set(0, -39, 1);
-      this.targetFilm = 25;
+      this.targetFilm = 25 * aspectScale;
     } else {
       const [ox, oy, oz] = SITES[key].offset;
       this.targetFocus.set(ox - 1, oy - 3, oz + 0.7);
-      this.targetFilm = 58;
+      this.targetFilm = 58 * aspectScale;
     }
     this.targetHeading = 23;
   }
 
   overview(): void {
     this.activeSite = 'village';
+    this.panVelocity.set(0, 0, 0);
     this.targetFocus.set(-6, 4, 0.5);
     this.targetFilm = 195;
     this.targetHeading = 8;
@@ -395,6 +518,13 @@ class WorkshopWebApp implements UIHost {
     const loadSub = document.getElementById('loading-sub');
     if (loadSub) loadSub.textContent = t('meta.gameSubtitle');
 
+    const rotTitle = document.getElementById('rotate-title');
+    if (rotTitle) rotTitle.textContent = t('hud.rotateTitle');
+    const rotDesc = document.getElementById('rotate-desc');
+    if (rotDesc) rotDesc.textContent = t('hud.rotateDesc');
+    const rotCont = document.getElementById('btn-rotate-continue');
+    if (rotCont) rotCont.textContent = t('hud.rotateContinue');
+
     const cashPill = document.getElementById('cash-pill');
     if (cashPill) cashPill.title = t('units.bucks');
 
@@ -425,6 +555,9 @@ class WorkshopWebApp implements UIHost {
       const fVal = this.fpsCap === 0 ? t('hud.fpsAuto') : t('hud.fpsVal', { n: this.fpsCap });
       fpsBtn.textContent = t('hud.fpsLimit', { val: fVal });
     }
+    this.syncFullscreenBtn();
+    const ddAudioLbl = document.getElementById('dd-audio-lbl');
+    if (ddAudioLbl) ddAudioLbl.textContent = t('hud.audioLabel');
 
     const navLangSel = document.getElementById('sel-nav-lang') as HTMLSelectElement | null;
     if (navLangSel) navLangSel.value = getLanguage();
@@ -439,10 +572,26 @@ class WorkshopWebApp implements UIHost {
     if (muteBtn) muteBtn.title = t('hud.muteTooltip');
     const volSlider = document.getElementById('vol-slider');
     if (volSlider) volSlider.title = t('hud.volTooltip');
+    const touchPause = document.getElementById('btn-touch-pause');
+    if (touchPause) touchPause.title = t('hud.pauseTooltip');
+    const touchSpd = document.getElementById('btn-touch-speed');
+    if (touchSpd) touchSpd.title = t('hud.speedTooltip');
     const guideBtn = document.getElementById('btn-guide');
     if (guideBtn) guideBtn.textContent = t('hud.guide');
     const menuBtn = document.getElementById('btn-menu');
     if (menuBtn) menuBtn.textContent = t('hud.menu');
+
+    const camTips: Array<[string, string]> = [
+      ['btn-cam-zoom-in', 'hud.camZoomIn'],
+      ['btn-cam-zoom-out', 'hud.camZoomOut'],
+      ['btn-cam-rotate', 'hud.camRotate'],
+      ['btn-cam-recenter', 'hud.camRecenter'],
+      ['btn-cam-walls', 'hud.camWalls'],
+    ];
+    for (const [id, key] of camTips) {
+      const btn = document.getElementById(id);
+      if (btn) btn.title = t(key);
+    }
 
     const dockTips: Record<string, string> = {
       build: t('hud.dockBuild'),
@@ -479,6 +628,12 @@ class WorkshopWebApp implements UIHost {
     const navName = document.getElementById('nav-player-name')!;
     navName.textContent = this.workshopName();
 
+    document.getElementById('btn-rotate-continue')?.addEventListener('click', () => {
+      this.playClick();
+      this.portraitDismissed = true;
+      this.syncViewportMode();
+    });
+
     // Populate dropdown language selector
     const navLangSel = document.getElementById('sel-nav-lang') as HTMLSelectElement | null;
     if (navLangSel) {
@@ -493,16 +648,21 @@ class WorkshopWebApp implements UIHost {
     navToggle.addEventListener('click', (e) => {
       e.stopPropagation();
       this.playClick();
-      navMenu.classList.toggle('hidden');
+      const open = !navMenu.classList.toggle('hidden');
+      document.documentElement.classList.toggle('nav-open', open);
     });
     document.addEventListener('click', (e) => {
-      if (!navMenu.contains(e.target as Node) && e.target !== navToggle) navMenu.classList.add('hidden');
+      if (!navMenu.contains(e.target as Node) && e.target !== navToggle) {
+        navMenu.classList.add('hidden');
+        document.documentElement.classList.remove('nav-open');
+      }
     });
 
     navMenu.querySelectorAll<HTMLButtonElement>('[data-nav]').forEach((b) => {
       b.addEventListener('click', () => {
         this.playClick();
         navMenu.classList.add('hidden');
+        document.documentElement.classList.remove('nav-open');
         const target = b.dataset.nav!;
         if (target === 'overview') this.overview();
         else this.visitSite(target as any);
@@ -537,36 +697,64 @@ class WorkshopWebApp implements UIHost {
       fpsBtn.textContent = t('hud.fpsLimit', { val: fVal });
     });
 
+    const fsBtn = document.getElementById('btn-fullscreen');
+    if (fsBtn && document.fullscreenEnabled) {
+      fsBtn.classList.remove('hidden');
+      this.syncFullscreenBtn();
+      fsBtn.addEventListener('click', () => {
+        this.playClick();
+        if (document.fullscreenElement) {
+          document.exitFullscreen().catch(() => {});
+        } else {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        }
+      });
+      document.addEventListener('fullscreenchange', () => this.syncFullscreenBtn());
+    }
+
     document.getElementById('race-ribbon')!.addEventListener('click', () => {
       this.playClick();
       this.ui.open('season');
     });
 
+    // Desktop 4-button speed group
     document.querySelectorAll<HTMLButtonElement>('.spd-btn').forEach((b) => {
       b.addEventListener('click', () => {
         this.playClick();
-        this.speed = Number(b.dataset.speed);
-        this.updateHud();
+        this.setSpeed(Number(b.dataset.speed));
       });
     });
 
-    const muteBtn = document.getElementById('btn-mute')!;
-    const volSlider = document.getElementById('vol-slider') as HTMLInputElement;
-    volSlider.value = String(this.audio.musicVolume);
-    const syncAudioDom = () => {
-      muteBtn.textContent = this.audio.muted || this.audio.musicVolume <= 0.001 ? '🔇' : '🔊';
-      volSlider.value = String(this.audio.muted ? 0 : this.audio.musicVolume);
-    };
-    syncAudioDom();
-    muteBtn.addEventListener('click', () => {
-      this.audio.unlock();
-      this.audio.toggleMute();
-      syncAudioDom();
+    // Compact Handheld 2-button pause + cycle speed
+    document.getElementById('btn-touch-pause')!.addEventListener('click', () => {
+      this.playClick();
+      this.setSpeed(this.speed === 0 ? this.lastNonZeroSpeed : 0);
     });
-    volSlider.addEventListener('input', () => {
+    document.getElementById('btn-touch-speed')!.addEventListener('click', () => {
+      this.playClick();
+      const order = [1, 2, 4];
+      const idx = order.indexOf(this.speed > 0 ? this.speed : this.lastNonZeroSpeed);
+      const next = this.speed === 0 ? this.lastNonZeroSpeed : order[(idx + 1) % order.length];
+      this.setSpeed(next);
+    });
+
+    // Audio controls (desktop pill + dropdown mobile row)
+    this.syncAllAudioDom();
+    document.getElementById('btn-mute')!.addEventListener('click', () => {
       this.audio.unlock();
-      this.audio.setMusicVolume(Number(volSlider.value));
-      syncAudioDom();
+      this.toggleMute();
+    });
+    (document.getElementById('vol-slider') as HTMLInputElement).addEventListener('input', (e) => {
+      this.audio.unlock();
+      this.setMusicVolume(Number((e.target as HTMLInputElement).value));
+    });
+    document.getElementById('btn-dd-mute')?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.toggleMute();
+    });
+    (document.getElementById('dd-vol-slider') as HTMLInputElement | null)?.addEventListener('input', (e) => {
+      this.audio.unlock();
+      this.setMusicVolume(Number((e.target as HTMLInputElement).value));
     });
 
     document.getElementById('btn-guide')!.addEventListener('click', () => {
@@ -587,15 +775,40 @@ class WorkshopWebApp implements UIHost {
       });
     });
 
+    // Right-Edge Touch Camera Quick Rail
+    document.getElementById('btn-cam-zoom-in')!.addEventListener('click', () => {
+      this.playClick();
+      this.targetFilm = clamp(this.targetFilm * 0.76, 3.4, 260);
+    });
+    document.getElementById('btn-cam-zoom-out')!.addEventListener('click', () => {
+      this.playClick();
+      this.targetFilm = clamp(this.targetFilm * 1.32, 3.4, 260);
+    });
+    document.getElementById('btn-cam-rotate')!.addEventListener('click', () => {
+      this.playClick();
+      this.targetHeading += 45;
+    });
+    document.getElementById('btn-cam-recenter')!.addEventListener('click', () => {
+      this.playClick();
+      const targetSite: SiteKey | 'santa' =
+        this.activeSite === 'vixen' || this.activeSite === 'snowglobe' || this.activeSite === 'santa'
+          ? this.activeSite
+          : 'player';
+      this.visitSite(targetSite);
+    });
+    document.getElementById('btn-cam-walls')!.addEventListener('click', () => {
+      this.playClick();
+      this.cycleWalls();
+    });
+
     document.getElementById('pill-storm')!.addEventListener('click', () => {
       this.tell(t('notices.stormInfo'));
     });
     document.getElementById('pill-repair')!.addEventListener('click', () => {
       if (this.repairingRoom !== null) {
-        const [x, y] = C.ports[this.repairingRoom];
         this.activeSite = 'player';
-        this.targetFocus.set(x + 5, -y - 1, 1.2);
-        this.targetFilm = 14;
+        this.focusRoom(this.repairingRoom, 'player');
+        this.targetFilm = 15;
       }
     });
     document.getElementById('pill-rollout')!.addEventListener('click', () => {
@@ -675,43 +888,277 @@ class WorkshopWebApp implements UIHost {
     this.tell(this.tiltShift.enabled ? t('notices.tiltShiftOn') : t('notices.tiltShiftOff'));
   }
 
+  /** Converts a screen pixel delta into exact ground-plane world translation matching orthographic projection. */
+  private screenDeltaToWorld(dxPx: number, dyPx: number, filmVal: number): THREE.Vector3 {
+    const rect = this.canvas.getBoundingClientRect();
+    const w = Math.max(1, rect.width);
+    const h = Math.max(1, rect.height);
+    const aspect = w / h;
+    const hRad = (this.heading * Math.PI) / 180;
+    const eRad = (this.elevation * Math.PI) / 180;
+    const right = new THREE.Vector3(Math.cos(hRad), Math.sin(hRad), 0);
+    const fwd = new THREE.Vector3(-Math.sin(hRad), Math.cos(hRad), 0);
+    const worldPerPxX = filmVal / w;
+    const worldPerPxY = filmVal / aspect / h / Math.max(0.35, Math.sin(eRad));
+    return new THREE.Vector3()
+      .addScaledVector(right, -dxPx * worldPerPxX)
+      .addScaledVector(fwd, dyPx * worldPerPxY);
+  }
+
+  private clampTargetFocus(): void {
+    this.targetFocus.x = clamp(this.targetFocus.x, -95, 95);
+    this.targetFocus.y = clamp(this.targetFocus.y, -68, 72);
+  }
+
+  private spawnTapRipple(clientX: number, clientY: number, isHit: boolean): void {
+    const layer = document.getElementById('tap-ripple-layer');
+    if (!layer) return;
+    const ring = document.createElement('div');
+    ring.className = isHit ? 'tap-ripple' : 'tap-ripple miss';
+    ring.style.left = `${clientX}px`;
+    ring.style.top = `${clientY}px`;
+    layer.appendChild(ring);
+    window.setTimeout(() => ring.remove(), 360);
+  }
+
+  private initPinchFromPointers(): void {
+    const pts = Array.from(this.activePointers.values());
+    if (pts.length < 2) {
+      this.pinchState = null;
+      return;
+    }
+    const [a, b] = pts;
+    this.pinchState = {
+      dist: Math.max(10, Math.hypot(b.x - a.x, b.y - a.y)),
+      angle: (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI,
+      midX: (a.x + b.x) * 0.5,
+      midY: (a.y + b.y) * 0.5,
+      twistAccum: 0,
+      twistEngaged: false,
+    };
+  }
+
+  private syncFullscreenBtn(): void {
+    const fsBtn = document.getElementById('btn-fullscreen');
+    if (!fsBtn) return;
+    fsBtn.textContent = document.fullscreenElement ? t('hud.fullscreenExit') : t('hud.fullscreenEnter');
+    fsBtn.classList.toggle('sel', Boolean(document.fullscreenElement));
+  }
+
   private bindInput(): void {
     window.addEventListener('resize', () => this.onResize());
+    window.addEventListener('orientationchange', () => {
+      window.setTimeout(() => this.onResize(), 80);
+    });
+
+    // Hybrid device seamless input-modality switching (touchscreen laptops, iPads with trackpad)
+    window.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (TOUCH_SIM_PARAM) return;
+        const nextMode = e.pointerType === 'touch' ? 'touch' : e.pointerType === 'mouse' ? 'mouse' : null;
+        if (!nextMode) return;
+        const wasTouch = this.isTouchMode();
+        this.activeInputMode = nextMode;
+        this.lastPointerWasTouch = nextMode === 'touch';
+        if (this.isTouchMode() !== wasTouch) {
+          this.syncViewportMode();
+          this.updateHud();
+        }
+      },
+      { capture: true, passive: true },
+    );
+
+    // Auto-pause & cleanly suspend audio when locking phone or switching tabs
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        this.audio.suspend();
+        if (this.speed > 0 && !this.ui.isModal()) {
+          this.autoPausedByHidden = true;
+          this.setSpeed(0);
+        }
+      } else {
+        this.audio.resume();
+        if (this.autoPausedByHidden) {
+          this.autoPausedByHidden = false;
+          this.tell(this.isTouchMode() ? t('notices.autoPausedTouch') : t('notices.autoPausedDesktop'));
+        }
+      }
+    });
+
+    // Safe postMessage helper for /preview.html desktop simulated pinch/twist toolbar
+    window.addEventListener('message', (e) => {
+      if (e.origin !== window.location.origin) return;
+      const d = e.data;
+      if (!d || d.type !== 'sw-preview-cam') return;
+      if (d.action === 'zoomIn') this.targetFilm = clamp(this.targetFilm * 0.78, 3.4, 260);
+      else if (d.action === 'zoomOut') this.targetFilm = clamp(this.targetFilm * 1.28, 3.4, 260);
+      else if (d.action === 'rotLeft') this.targetHeading -= 30;
+      else if (d.action === 'rotRight') this.targetHeading += 30;
+      else if (d.action === 'recenter') this.visitSite('player');
+      else if (d.action === 'walls') this.cycleWalls();
+    });
 
     this.canvas.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 || this.ui.isModal()) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (this.ui.isModal()) return;
       this.audio.unlock();
-      this.dragStart = { x: e.clientX, y: e.clientY, focus: this.targetFocus.clone() };
-      this.canvas.setPointerCapture(e.pointerId);
+
+      if (e.pointerType === 'touch') {
+        this.activeInputMode = 'touch';
+        this.lastPointerWasTouch = true;
+        this.syncViewportMode();
+      } else if (e.pointerType === 'mouse' && !TOUCH_SIM_PARAM) {
+        this.activeInputMode = 'mouse';
+        this.lastPointerWasTouch = false;
+      }
+
+      this.panVelocity.set(0, 0, 0);
+      if (this.activePointers.size === 0) {
+        this.gestureHadMultiTouch = false;
+        this.gestureMaxDragPx = 0;
+      }
+
+      const pt: TrackedPointer = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        startX: e.clientX,
+        startY: e.clientY,
+        prevX: e.clientX,
+        prevY: e.clientY,
+        pointerType: e.pointerType,
+      };
+      this.activePointers.set(e.pointerId, pt);
+      this.lastMoveMs = performance.now();
+      try {
+        this.canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore synthetic pointer events
+      }
+
+      if (this.activePointers.size >= 2) {
+        this.gestureHadMultiTouch = true;
+        this.initPinchFromPointers();
+      }
     });
 
     this.canvas.addEventListener('pointermove', (e) => {
       const rect = this.canvas.getBoundingClientRect();
-      this.pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      this.pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      this.pointerNdc.x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+      this.pointerNdc.y = -((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
 
-      if (this.dragStart) {
-        const dx = ((e.clientX - this.dragStart.x) / rect.width) * 2;
-        const dy = -((e.clientY - this.dragStart.y) / rect.height) * 2;
-        const h = (this.heading * Math.PI) / 180;
-        const right = new THREE.Vector3(Math.cos(h), Math.sin(h), 0);
-        const fwd = new THREE.Vector3(-Math.sin(h), Math.cos(h), 0);
-        this.targetFocus
-          .copy(this.dragStart.focus)
-          .addScaledVector(right, -dx * this.film * 0.5)
-          .addScaledVector(fwd, -dy * this.film * 0.65);
+      const tracked = this.activePointers.get(e.pointerId);
+      if (!tracked) return;
+
+      tracked.prevX = tracked.x;
+      tracked.prevY = tracked.y;
+      tracked.x = e.clientX;
+      tracked.y = e.clientY;
+      this.gestureMaxDragPx = Math.max(this.gestureMaxDragPx, Math.hypot(tracked.x - tracked.startX, tracked.y - tracked.startY));
+
+      const nowMs = performance.now();
+      const dtSec = Math.max(0.008, (nowMs - this.lastMoveMs) / 1000);
+      this.lastMoveMs = nowMs;
+
+      if (this.activePointers.size >= 2) {
+        const pts = Array.from(this.activePointers.values());
+        const [a, b] = pts;
+        const dist = Math.max(10, Math.hypot(b.x - a.x, b.y - a.y));
+        const angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+        const midX = (a.x + b.x) * 0.5;
+        const midY = (a.y + b.y) * 0.5;
+
+        if (!this.pinchState) {
+          this.initPinchFromPointers();
+          return;
+        }
+
+        // 1) Pinch-anchored zoom (world point under midpoint stays anchored!)
+        const oldFilm = this.targetFilm;
+        const newFilm = clamp(oldFilm * (this.pinchState.dist / dist), 3.4, 260);
+        const midDxFromCenter = midX - (rect.left + rect.width * 0.5);
+        const midDyFromCenter = midY - (rect.top + rect.height * 0.5);
+        if (Math.abs(newFilm - oldFilm) > 1e-4) {
+          const anchorShift = this.screenDeltaToWorld(midDxFromCenter, midDyFromCenter, newFilm - oldFilm);
+          this.targetFocus.add(anchorShift);
+          this.targetFilm = newFilm;
+        }
+
+        // 2) Simultaneous 2-finger pan
+        const panShift = this.screenDeltaToWorld(midX - this.pinchState.midX, midY - this.pinchState.midY, this.targetFilm);
+        this.targetFocus.add(panShift);
+        this.clampTargetFocus();
+
+        // 3) 2-finger twist rotation (with gentle deadzone so clean pinches stay steady)
+        const dAng = wrapAngleDeg(angle - this.pinchState.angle);
+        this.pinchState.twistAccum += dAng;
+        if (!this.pinchState.twistEngaged && Math.abs(this.pinchState.twistAccum) >= 5.5) {
+          this.pinchState.twistEngaged = true;
+        }
+        if (this.pinchState.twistEngaged) {
+          this.targetHeading += dAng;
+        }
+
+        this.pinchState.dist = dist;
+        this.pinchState.angle = angle;
+        this.pinchState.midX = midX;
+        this.pinchState.midY = midY;
+        this.panVelocity.set(0, 0, 0);
+        return;
+      }
+
+      // Single-finger / mouse pan with smooth momentum tracking
+      const dx = tracked.x - tracked.prevX;
+      const dy = tracked.y - tracked.prevY;
+      if (dx !== 0 || dy !== 0) {
+        const delta = this.screenDeltaToWorld(dx, dy, this.film);
+        this.targetFocus.add(delta);
+        this.clampTargetFocus();
+        if (tracked.pointerType === 'touch' || TOUCH_SIM_PARAM) {
+          const instVel = delta.clone().divideScalar(dtSec);
+          this.panVelocity.lerp(instVel, 0.35);
+        }
       }
     });
 
-    this.canvas.addEventListener('pointerup', (e) => {
-      if (!this.dragStart) return;
-      const dist = Math.hypot(e.clientX - this.dragStart.x, e.clientY - this.dragStart.y);
-      this.dragStart = null;
-      if (dist < 6) {
-        const hit = this.pickWorld();
-        if (hit) this.handlePick(hit);
+    const handlePointerEnd = (e: PointerEvent, cancelled: boolean) => {
+      const tracked = this.activePointers.get(e.pointerId);
+      if (!tracked) return;
+      this.activePointers.delete(e.pointerId);
+
+      if (this.activePointers.size < 2) {
+        this.pinchState = null;
       }
-    });
+
+      if (!cancelled && this.activePointers.size === 0 && !this.gestureHadMultiTouch) {
+        const isTouchTap = tracked.pointerType === 'touch' || TOUCH_SIM_PARAM;
+        const tapSlop = isTouchTap ? 14 : 6;
+        if (this.gestureMaxDragPx < tapSlop) {
+          this.panVelocity.set(0, 0, 0);
+          const hit = this.pickAtClient(e.clientX, e.clientY, isTouchTap);
+          if (isTouchTap) this.spawnTapRipple(e.clientX, e.clientY, Boolean(hit));
+          if (hit) {
+            if (isTouchTap && hit.kind === 'stoke') {
+              const tip = document.getElementById('hover-tooltip')!;
+              tip.textContent = this.world.resolvePickHelp(hit);
+              tip.classList.remove('hidden');
+              this.touchTooltipUntil = performance.now() / 1000 + 1.8;
+            }
+            this.handlePick(hit);
+          }
+        }
+      } else if (this.activePointers.size === 1) {
+        // Re-anchor remaining finger so lifting 1 finger from a pinch doesn't jump
+        const rem = Array.from(this.activePointers.values())[0];
+        rem.prevX = rem.x;
+        rem.prevY = rem.y;
+        this.panVelocity.set(0, 0, 0);
+      }
+    };
+
+    this.canvas.addEventListener('pointerup', (e) => handlePointerEnd(e, false));
+    this.canvas.addEventListener('pointercancel', (e) => handlePointerEnd(e, true));
 
     this.canvas.addEventListener(
       'wheel',
@@ -737,18 +1184,14 @@ class WorkshopWebApp implements UIHost {
       } else if (k === ' ') {
         e.preventDefault();
         if (!this.ui.isModal()) {
-          this.speed = this.speed === 0 ? 1 : 0;
-          this.updateHud();
+          this.setSpeed(this.speed === 0 ? this.lastNonZeroSpeed : 0);
         }
       } else if (k === '1') {
-        this.speed = 1;
-        this.updateHud();
+        this.setSpeed(1);
       } else if (k === '2') {
-        this.speed = 2;
-        this.updateHud();
+        this.setSpeed(2);
       } else if (k === '3') {
-        this.speed = 4;
-        this.updateHud();
+        this.setSpeed(4);
       } else if (k === 'q') this.targetHeading -= 15;
       else if (k === 'e') this.targetHeading += 15;
       else if (k === 'v') this.cycleWalls();
@@ -763,8 +1206,7 @@ class WorkshopWebApp implements UIHost {
       else if (k === 'l') this.ui.open('season');
       else if (k === 'h') this.ui.open('guide');
       else if (k === 'x') {
-        this.audio.toggleMute();
-        document.getElementById('btn-mute')!.textContent = this.audio.muted ? '🔇' : '🔊';
+        this.toggleMute();
       } else if (k === 'home') this.overview();
       else if (k === 'tab') {
         e.preventDefault();
@@ -805,8 +1247,8 @@ class WorkshopWebApp implements UIHost {
     });
   }
 
-  private pickWorld(): PickAction | null {
-    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+  private raycastNdc(ndc: THREE.Vector2, promotePressSubparts: boolean): PickAction | null {
+    this.raycaster.setFromCamera(ndc, this.camera);
     const hits = this.raycaster.intersectObjects(this.world.pickables, false);
     let fallback: PickAction | null = null;
     for (const h of hits) {
@@ -824,6 +1266,16 @@ class WorkshopWebApp implements UIHost {
       if (!vis || !inScene) continue;
       const act = this.world.pickMap.get(h.object);
       if (!act) continue;
+
+      // Smart Zoom-Aware Touch Picking:
+      // At normal workshop zoom (film > 18), promote tiny press sub-parts (56 tiles, knob, disk, dock)
+      // to open the Press Drawer cleanly (which has the interactive Slot Grid inside!).
+      // Zoomed in close (film <= 18), allow direct 3D tapping of individual Cabinet Slots & knobs!
+      if (promotePressSubparts && ['tile', 'tray', 'disk', 'inspect'].includes(act.kind)) {
+        const gpuId = Array.isArray(act.data) ? Number(act.data[0]) : Number(act.data ?? 0);
+        return { siteKey: act.siteKey, kind: 'press', data: gpuId, help: act.help };
+      }
+
       if (act.kind === 'press') {
         if (!fallback) fallback = act;
         continue;
@@ -831,6 +1283,40 @@ class WorkshopWebApp implements UIHost {
       return act;
     }
     return fallback;
+  }
+
+  private pickAtClient(clientX: number, clientY: number, isTouch: boolean): PickAction | null {
+    const rect = this.canvas.getBoundingClientRect();
+    const w = Math.max(1, rect.width);
+    const h = Math.max(1, rect.height);
+    const promoteSubparts = isTouch && this.film > 18;
+    const toNdc = (cx: number, cy: number) =>
+      new THREE.Vector2(((cx - rect.left) / w) * 2 - 1, -((cy - rect.top) / h) * 2 + 1);
+
+    const direct = this.raycastNdc(toNdc(clientX, clientY), promoteSubparts);
+    if (direct || !isTouch) return direct;
+
+    // Forgiving screen-space touch hit-assist (2 concentric 8-point rings: 14px & 26px)
+    let best: PickAction | null = null;
+    let bestScore = -1;
+    for (const radius of [14, 26]) {
+      for (let i = 0; i < 8; i++) {
+        const ang = (i * Math.PI) / 4;
+        const cand = this.raycastNdc(toNdc(clientX + Math.cos(ang) * radius, clientY + Math.sin(ang) * radius), promoteSubparts);
+        if (!cand) continue;
+        const score = (TOUCH_PICK_PRIORITY[cand.kind] ?? 1) * 10 - (radius > 15 ? 3 : 0);
+        if (score > bestScore) {
+          bestScore = score;
+          best = cand;
+        }
+      }
+      if (best) return best;
+    }
+    return best;
+  }
+
+  private pickWorld(): PickAction | null {
+    return this.raycastNdc(this.pointerNdc, false);
   }
 
   private handlePick(act: PickAction): void {
@@ -870,13 +1356,22 @@ class WorkshopWebApp implements UIHost {
   private onResize(): void {
     const w = window.innerWidth;
     const h = window.innerHeight;
+    this.syncViewportMode();
     this.renderer.setSize(w, h, false);
     const pr = this.renderer.getPixelRatio();
     this.tiltShift.resize(w * pr, h * pr);
   }
 
   private updateCamera(dt: number): void {
-    const blend = 1 - Math.exp(-dt * 7);
+    // Smooth momentum inertia glide after 1-finger flick release
+    if (this.activePointers.size === 0 && this.panVelocity.lengthSq() > 0.04) {
+      this.targetFocus.addScaledVector(this.panVelocity, dt);
+      this.clampTargetFocus();
+      this.panVelocity.multiplyScalar(Math.exp(-dt * 7.5));
+      if (this.panVelocity.lengthSq() <= 0.04) this.panVelocity.set(0, 0, 0);
+    }
+
+    const blend = 1 - Math.exp(-dt * 9);
     this.focus.lerp(this.targetFocus, blend);
     this.film = lerp(this.film, this.targetFilm, blend);
     this.heading = lerp(this.heading, this.targetHeading, blend);
@@ -915,24 +1410,46 @@ class WorkshopWebApp implements UIHost {
     const viewKey: SiteKey = this.activeSite === 'vixen' || this.activeSite === 'snowglobe' ? this.activeSite : 'player';
     const titleEl = document.getElementById('hud-title')!;
     const subEl = document.getElementById('hud-subtitle')!;
-    titleEl.textContent =
+    const siteDisp =
       this.activeSite === 'santa'
-        ? t('sites.santaYard').toUpperCase()
+        ? t('sites.santaYard')
         : viewKey === 'player'
-          ? this.workshopName().toUpperCase()
-          : SITES[viewKey].name.toUpperCase();
+          ? this.workshopName()
+          : SITES[viewKey].name;
+    titleEl.textContent = siteDisp.toUpperCase();
     const vst = stats[viewKey];
     subEl.textContent = t('hud.subtitle', {
       delivered: fmtNum(vst.delivered),
       score: fmtNum(Math.round(vst.score)),
     });
 
-    // Speed buttons
+    // In compact landscape HUD, show active site name right on the Map & View pill!
+    const navToggle = document.getElementById('btn-nav-toggle');
+    if (navToggle) {
+      navToggle.textContent = document.documentElement.classList.contains('compact-hud')
+        ? `${siteDisp} ▾`
+        : t('hud.mapView');
+    }
+
+    // Desktop speed buttons
     document.querySelectorAll<HTMLButtonElement>('.spd-btn').forEach((b) => {
       const spd = Number(b.dataset.speed);
       const act = (spd === 0 && this.speed === 0) || (spd > 0 && Math.abs(this.speed - spd) < 0.01);
       b.classList.toggle('sel', act);
     });
+
+    // Compact handheld pause + speed cycle buttons
+    const tp = document.getElementById('btn-touch-pause');
+    const ts = document.getElementById('btn-touch-speed');
+    if (tp) {
+      tp.textContent = this.speed === 0 ? '▶' : 'II';
+      tp.classList.toggle('sel', this.speed === 0);
+    }
+    if (ts) {
+      const dispSpd = this.speed > 0 ? this.speed : this.lastNonZeroSpeed;
+      ts.textContent = `${dispSpd}×`;
+      ts.classList.toggle('sel', this.speed > 0);
+    }
 
     // 3-Sled Race Ribbon
     const topScore = Math.max(100, stats.player.score * 1.08, stats.vixen.score * 1.08, stats.snowglobe.score * 1.08);
@@ -1002,25 +1519,34 @@ class WorkshopWebApp implements UIHost {
 
     document.getElementById('dock-rollout-dot')!.classList.toggle('hidden', s.pending_rollouts.length === 0);
 
-    // Early-game Next-Goal Pill
+    // Early-game Next-Goal Pill (uses touch wording in Touch UI mode!)
     const gpusBuilt = s.gpus.filter((g) => g.status !== 'EMPTY').length;
     const goalEl = document.getElementById('goal-pill')!;
+    const touchUi = this.isTouchMode();
     if (!this.goalDismissed && gpusBuilt < 4) {
       let text = '';
       if (s.pending_rollouts.length > 0) {
-        text = t('hud.goalRollout');
+        text = touchUi ? t('hud.goalRolloutTouch') : t('hud.goalRollout');
         this.goalAction = ['research', null];
       } else if (gpusBuilt < 2) {
-        text = t('hud.goalSecondPress', { price: C.hardware.A100.price });
+        text = touchUi
+          ? t('hud.goalSecondPressTouch', { price: C.hardware.A100.price })
+          : t('hud.goalSecondPress', { price: C.hardware.A100.price });
         this.goalAction = ['build', null];
       } else if (!s.researched.includes('tray')) {
-        text = t('hud.goalResearch', { name: glossary.researchName('tray') });
+        text = touchUi
+          ? t('hud.goalResearchTouch', { name: glossary.researchName('tray') })
+          : t('hud.goalResearch', { name: glossary.researchName('tray') });
         this.goalAction = ['research', null];
       } else if (!s.researched.includes('continuous')) {
-        text = t('hud.goalResearch', { name: glossary.researchName('continuous') });
+        text = touchUi
+          ? t('hud.goalResearchTouch', { name: glossary.researchName('continuous') })
+          : t('hud.goalResearch', { name: glossary.researchName('continuous') });
         this.goalAction = ['research', null];
       } else if (!s.masters.includes('medium')) {
-        text = t('hud.goalUnlockModel', { name: glossary.modelName('medium'), price: C.models.medium.price });
+        text = touchUi
+          ? t('hud.goalUnlockModelTouch', { name: glossary.modelName('medium'), price: C.models.medium.price })
+          : t('hud.goalUnlockModel', { name: glossary.modelName('medium'), price: C.models.medium.price });
         this.goalAction = ['master', 'medium'];
       }
       if (text) {
@@ -1106,11 +1632,13 @@ class WorkshopWebApp implements UIHost {
       const mx = Number(this.keys.has('d') || this.keys.has('arrowright')) - Number(this.keys.has('a') || this.keys.has('arrowleft'));
       const my = Number(this.keys.has('w') || this.keys.has('arrowup')) - Number(this.keys.has('s') || this.keys.has('arrowdown'));
       if (mx !== 0 || my !== 0) {
+        this.panVelocity.set(0, 0, 0);
         const h = (this.heading * Math.PI) / 180;
         const right = new THREE.Vector3(Math.cos(h), Math.sin(h), 0);
         const fwd = new THREE.Vector3(-Math.sin(h), Math.cos(h), 0);
         const step = dt * this.film * 0.4;
         this.targetFocus.addScaledVector(right, mx * step).addScaledVector(fwd, my * step);
+        this.clampTargetFocus();
       }
     }
 
@@ -1157,11 +1685,13 @@ class WorkshopWebApp implements UIHost {
     if (nowSec > this.toastUntil) document.getElementById('toast-bar')!.classList.add('hidden');
     if (nowSec > this.noticeUntil) document.getElementById('notice-bar')!.classList.add('hidden');
 
-    // Throttled hover tooltip (12 Hz) — resolved dynamically so language switches apply immediately
-    if (!this.ui.isModal() && !this.dragStart && nowSec - this.lastPickTime > 0.08) {
+    // Hover tooltip: mouse pointer hovers continuously; touch shows brief tap confirmation then hides cleanly
+    const tip = document.getElementById('hover-tooltip')!;
+    if (this.lastPointerWasTouch) {
+      if (nowSec > this.touchTooltipUntil) tip.classList.add('hidden');
+    } else if (!this.ui.isModal() && this.activePointers.size === 0 && nowSec - this.lastPickTime > 0.08) {
       this.lastPickTime = nowSec;
       this.hoveredAction = this.pickWorld();
-      const tip = document.getElementById('hover-tooltip')!;
       if (this.hoveredAction) {
         tip.textContent = this.world.resolvePickHelp(this.hoveredAction);
         tip.classList.remove('hidden');

@@ -165,7 +165,24 @@
     "goalRollout": "Suite : déployez le disque de réglage prêt (clic ou R)",
     "goalSecondPress": "Suite : bâtissez une 2e presse ({price} pièces · clic ou B)",
     "goalResearch": "Suite : recherchez {name} (clic ou R)",
-    "goalUnlockModel": "Suite : débloquez {name} ({price} pièces · clic)"
+    "goalUnlockModel": "Suite : débloquez {name} ({price} pièces · clic)",
+    "rotateTitle": "Tournez l’écran en paysage",
+    "rotateDesc": "L’Atelier du Père Noël est conçu pour une vue panoramique en paysage. Pivotez votre téléphone pour voir tout l’atelier !",
+    "rotateContinue": "Jouer en portrait quand même",
+    "camZoomIn": "Zoomer",
+    "camZoomOut": "Dézoomer",
+    "camRotate": "Pivoter la caméra",
+    "camRecenter": "Recentrer l’atelier",
+    "camWalls": "Changer les murs",
+    "pauseTooltip": "Pause / Reprendre",
+    "speedTooltip": "Changer la vitesse (1× / 2× / 4×)",
+    "audioLabel": "Audio",
+    "goalRolloutTouch": "Suite : déployez le disque de réglage prêt (touchez ici)",
+    "goalSecondPressTouch": "Suite : bâtissez une 2e presse ({price} pièces · touchez ici)",
+    "goalResearchTouch": "Suite : recherchez {name} (touchez ici)",
+    "goalUnlockModelTouch": "Suite : débloquez {name} ({price} pièces · touchez ici)",
+    "fullscreenEnter": "⛶ Plein écran",
+    "fullscreenExit": "⛶ Quitter le plein écran"
   },
   "start": {
     "rivalSub": "90 jours pour partir d’une seule presse à jouets et devancer le Moulin de Vixen et l’Atelier Boule à Neige avant Noël.",
@@ -204,6 +221,8 @@
     "controlsHeading": "COMMANDES ET RACCOURCIS",
     "controlsCamera": "Caméra : WASD / Glisser · Molette zoom et défilement · Q/E pivoter · T incliner · V murs · F1–F4 lieux · HOME carte",
     "controlsWorkshop": "Atelier : B bâtir · R ingénierie · P (ou M) plans · C courbes · L saison · Espace pause · 1/2/3 vitesse · X son · F5 sauvegarder",
+    "controlsTouchCamera": "Caméra tactile : 1 doigt déplacer · 2 doigts pincer et pivoter · commandes rapides à droite",
+    "controlsTouchWorkshop": "Atelier tactile : touchez une salle, presse ou station · zoomez de près pour toucher une case précise",
     "backToMenu": "← RETOUR AU MENU",
     "openWorkshop": "OUVRIR L’ATELIER ! (1×)",
     "realTermsOn": "Termes réels ML : OUI",
@@ -442,7 +461,15 @@
     "slotBounded": "Cases réservées d’avance",
     "slotBoundedTech": "Réservation KV bornée",
     "slotElastic": "Cases à la demande",
-    "slotElasticTech": "Pagination KV élastique"
+    "slotElasticTech": "Pagination KV élastique",
+    "prevRoom": "Salle précédente",
+    "nextRoom": "Salle suivante",
+    "slotGridOpen": "Inspecter les cases ({cap}) [▲]",
+    "slotGridClosed": "Inspecter les cases ({cap}) [▼]",
+    "slotGridOpenTech": "Inspecter les pages HBM ({cap}) [▲]",
+    "slotGridClosedTech": "Inspecter les pages HBM ({cap}) [▼]",
+    "slotGridHint": "Touchez une case pour voir ses symboles et son état.",
+    "slotGridHintTech": "Touchez une page HBM pour voir son état KV et ses tokens."
   },
   "tile": {
     "backToPress": "← Retour à la presse (Salle {r})",
@@ -837,7 +864,9 @@
     "tour5": "Table d’emballage et retrait",
     "tour6": "Établi d’ingénierie et disques de réglage",
     "tour7": "Plans de jouets et agencements",
-    "tour8": "Bureau du lutin chef et courbes"
+    "tour8": "Bureau du lutin chef et courbes",
+    "autoPausedTouch": "Mis en pause pendant votre absence — touchez ▶ pour reprendre.",
+    "autoPausedDesktop": "Mis en pause en arrière-plan — appuyez sur Espace pour reprendre."
   },
   "sim": {
     "firstWish": "La première lettre au Père Noël est arrivée. Les lutins prennent le relais.",

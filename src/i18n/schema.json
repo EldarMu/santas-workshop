@@ -42,9 +42,9 @@
     "charts.summaryLine3"
   ],
   "allowedCognates": {
-    "es": ["units.daysShort", "units.pts", "hw.B200", "hud.menu", "hud.tiltShiftOn", "hud.tiltShiftOff", "hud.graphicsAuto", "sites.headHolly", "sites.headVixen", "sites.headFlurry", "press.cancel", "press.slotsHeader", "tile.symbolsTech", "order.symbolsTech"],
+    "es": ["units.daysShort", "units.pts", "hw.B200", "hud.menu", "hud.audioLabel", "hud.tiltShiftOn", "hud.tiltShiftOff", "hud.graphicsAuto", "sites.headHolly", "sites.headVixen", "sites.headFlurry", "press.cancel", "press.slotsHeader", "tile.symbolsTech", "order.symbolsTech"],
     "pt-BR": ["units.daysShort", "units.pts", "hw.B200", "hud.menu", "hud.tiltShiftOn", "hud.tiltShiftOff", "hud.graphicsAuto", "sites.headHolly", "sites.headVixen", "sites.headFlurry", "press.slotsHeader", "tile.symbolsTech", "order.symbolsTech"],
-    "fr": ["units.pts", "units.pages", "hw.H100", "hw.H200", "hud.menu", "hud.guide", "hud.tiltShiftOn", "hud.tiltShiftOff", "hud.graphicsAuto", "sites.headVixen", "sites.headHolly", "sites.headFlurry", "press.precCompact", "press.cancel", "press.segFreeTech", "panels.routerTitle", "research.badgeActive"],
+    "fr": ["units.pts", "units.pages", "hw.H100", "hw.H200", "hud.menu", "hud.guide", "hud.audioLabel", "hud.tiltShiftOn", "hud.tiltShiftOff", "hud.graphicsAuto", "sites.headVixen", "sites.headHolly", "sites.headFlurry", "press.precCompact", "press.cancel", "press.segFreeTech", "panels.routerTitle", "research.badgeActive"],
     "de": ["hud.menu", "hud.tiltShiftOn", "hud.tiltShiftOff", "hud.graphicsAuto", "sites.headHolly", "sites.headVixen", "sites.headFlurry", "symbols.star", "symbols.heart", "panels.wrappingTitleTech", "press.roleTpTech", "research.badgeActive", "tile.symbolsTech", "order.symbolsTech"]
   },
   "skipScriptCheckKeys": [

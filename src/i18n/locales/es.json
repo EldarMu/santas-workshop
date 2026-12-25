@@ -165,7 +165,24 @@
     "goalRollout": "Siguiente: despliega el disco de ajuste listo (clic o R)",
     "goalSecondPress": "Siguiente: construye una 2.ª prensa ({price} monedas · clic o B)",
     "goalResearch": "Siguiente: investiga {name} (clic o R)",
-    "goalUnlockModel": "Siguiente: desbloquea {name} ({price} monedas · clic)"
+    "goalUnlockModel": "Siguiente: desbloquea {name} ({price} monedas · clic)",
+    "rotateTitle": "Gira el dispositivo a horizontal",
+    "rotateDesc": "El Taller de Santa está pensado para pantalla panorámica horizontal. ¡Gira tu teléfono para ver todo el taller!",
+    "rotateContinue": "Jugar en vertical",
+    "camZoomIn": "Acercar",
+    "camZoomOut": "Alejar",
+    "camRotate": "Girar cámara",
+    "camRecenter": "Centrar taller",
+    "camWalls": "Cambiar muros",
+    "pauseTooltip": "Pausar / Reanudar",
+    "speedTooltip": "Cambiar velocidad (1× / 2× / 4×)",
+    "audioLabel": "Audio",
+    "goalRolloutTouch": "Siguiente: despliega el disco de ajuste listo (toca aquí)",
+    "goalSecondPressTouch": "Siguiente: construye una 2.ª prensa ({price} monedas · toca aquí)",
+    "goalResearchTouch": "Siguiente: investiga {name} (toca aquí)",
+    "goalUnlockModelTouch": "Siguiente: desbloquea {name} ({price} monedas · toca aquí)",
+    "fullscreenEnter": "⛶ Pantalla completa",
+    "fullscreenExit": "⛶ Salir de pantalla completa"
   },
   "start": {
     "rivalSub": "90 días para crecer desde 1 prensa de juguetes y superar al Molino de Vixen y al Taller Bola de Nieve antes de Navidad.",
@@ -204,6 +221,8 @@
     "controlsHeading": "CONTROLES Y ATAJOS",
     "controlsCamera": "Cámara: WASD / Arrastrar · Rueda zoom y desplazamiento · Q/E girar · T inclinar · V muros · F1–F4 lugares · HOME mapa",
     "controlsWorkshop": "Taller: B construir · R ingeniería · P (o M) planos · C gráficos · L temporada · Espacio pausa · 1/2/3 velocidad · X silenciar · F5 guardar",
+    "controlsTouchCamera": "Cámara táctil: 1 dedo arrastrar · 2 dedos pellizcar zoom y girar · barra rápida derecha",
+    "controlsTouchWorkshop": "Taller táctil: toca cualquier sala, prensa o estación · acerca para tocar casillas del armario una por una",
     "backToMenu": "← VOLVER AL MENÚ",
     "openWorkshop": "¡ABRIR EL TALLER! (1×)",
     "realTermsOn": "Términos reales de ML: SÍ",
@@ -442,7 +461,15 @@
     "slotBounded": "Casillas anticipadas",
     "slotBoundedTech": "Reserva KV acotada",
     "slotElastic": "Casillas bajo demanda",
-    "slotElasticTech": "Paginación KV elástica"
+    "slotElasticTech": "Paginación KV elástica",
+    "prevRoom": "Sala anterior",
+    "nextRoom": "Sala siguiente",
+    "slotGridOpen": "Inspeccionar casillas ({cap}) [▲]",
+    "slotGridClosed": "Inspeccionar casillas ({cap}) [▼]",
+    "slotGridOpenTech": "Inspeccionar páginas HBM ({cap}) [▲]",
+    "slotGridClosedTech": "Inspeccionar páginas HBM ({cap}) [▼]",
+    "slotGridHint": "Toca cualquier casilla para ver sus símbolos y estado.",
+    "slotGridHintTech": "Toca cualquier página HBM para ver su estado KV y tokens."
   },
   "tile": {
     "backToPress": "← Volver a la prensa (Sala {r})",
@@ -837,7 +864,9 @@
     "tour5": "Mesa de envoltura y recogida",
     "tour6": "Banco de ingeniería y discos de ajuste",
     "tour7": "Planos de juguetes y distribución",
-    "tour8": "Oficina del elfo jefe y gráficos"
+    "tour8": "Oficina del elfo jefe y gráficos",
+    "autoPausedTouch": "Pausado mientras estabas fuera — toca ▶ para reanudar.",
+    "autoPausedDesktop": "Pausado al ocultar la pestaña — pulsa Espacio para reanudar."
   },
   "sim": {
     "firstWish": "Llegó la primera carta de deseos. Los elfos se encargan desde aquí.",
