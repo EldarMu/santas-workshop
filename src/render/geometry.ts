@@ -383,12 +383,13 @@ export class Factory {
       const maxLineW = Math.max(16, cw - padX * 2);
       // Choose uniform font size that fits BOTH height and width without horizontal compression!
       let sz = Math.min(Math.round((fontPx / 42) * ch * 0.56), Math.floor((ch * 0.80) / Math.max(1, lines.length)));
-      ctx.font = `700 ${sz}px Georgia, "Times New Roman", serif`;
+      const fontStack = 'Georgia, "Times New Roman", "Noto Serif CJK SC", "Songti SC", "PingFang SC", "Hiragino Mincho ProN", "Yu Mincho", "Malgun Gothic", "Microsoft YaHei", serif';
+      ctx.font = `700 ${sz}px ${fontStack}`;
       let widest = 0;
       for (const ln of lines) widest = Math.max(widest, ctx.measureText(ln).width);
       if (widest > maxLineW && widest > 1) {
         sz = Math.max(12, Math.floor(sz * (maxLineW / widest)));
-        ctx.font = `700 ${sz}px Georgia, "Times New Roman", serif`;
+        ctx.font = `700 ${sz}px ${fontStack}`;
       }
       ctx.fillStyle = resolveHex(fg);
       ctx.shadowColor = 'rgba(0, 0, 0, 0.52)';

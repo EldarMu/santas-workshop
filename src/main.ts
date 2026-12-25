@@ -2,13 +2,14 @@
  * Santa's Workshop — Standalone WebGL2 / Three.js Entry Point.
  * Wires deterministic simulation, NorthPoleWorld 3D scene, SunRig shadows,
  * 3D orthographic tilt-shift, Web Audio, localStorage persistence, quality scaling,
- * and Victorian HTML/CSS UI into one responsive 60fps loop.
+ * 9-language i18n, and Victorian HTML/CSS UI into one responsive 60fps loop.
  */
 import * as THREE from 'three';
 import { WorkshopAudio } from './audio';
+import { LANGUAGES, fmtNum, getLanguage, setLanguage as setAppLanguage, t, type LocaleCode } from './i18n';
 import * as glossary from './sim/glossary';
 import * as leaderboard from './sim/leaderboard';
-import { NorthPoleSeason, SITES } from './sim/season';
+import { DIFFICULTIES, NorthPoleSeason, SITES } from './sim/season';
 import { C, Simulation } from './sim/simulation';
 import type { DifficultyKey, SiteKey } from './sim/types';
 import { WALL_MODES, type WallMode } from './render/building';
@@ -23,8 +24,8 @@ const SAVE_STORAGE_KEY = 'santas_workshop_save_v2';
 function clamp(x: number, a: number, b: number): number {
   return Math.max(a, Math.min(b, x));
 }
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
+function lerp(a: number, b: number, tVal: number): number {
+  return a + (b - a) * tVal;
 }
 
 class WorkshopWebApp implements UIHost {
@@ -67,14 +68,14 @@ class WorkshopWebApp implements UIHost {
   private repairingRoom: number | null = null;
   private tourIndex = 0;
   private tours: Array<[string, [number, number, number], number]> = [
-    ['The toy press', [4, -1, 1.2], 12],
-    ['Letters become wish pieces', [-7.7, -0.8, 0.7], 14],
-    ['Dispatch selects a working line', [-7, -5.5, 0.8], 13],
-    ['Customers and their own sleds', [-18, -7, 0.7], 15],
-    ['Wrapping and collection', [-8.5, -12.8, 0.7], 13],
-    ['Research at the engineers’ bench', [17, 5.8, 1], 14],
-    ['Prepare moulds and assign presses', [5, 5.7, 1], 14],
-    ['The head elf’s ledger and charts', [-7.5, 5.8, 1], 13],
+    ['notices.tour1', [4, -1, 1.2], 12],
+    ['notices.tour2', [-7.7, -0.8, 0.7], 14],
+    ['notices.tour3', [-7, -5.5, 0.8], 13],
+    ['notices.tour4', [-18, -7, 0.7], 15],
+    ['notices.tour5', [-8.5, -12.8, 0.7], 13],
+    ['notices.tour6', [17, 5.8, 1], 14],
+    ['notices.tour7', [5, 5.7, 1], 14],
+    ['notices.tour8', [-7.5, 5.8, 1], 13],
   ];
 
   // Input & Picking
@@ -129,6 +130,7 @@ class WorkshopWebApp implements UIHost {
     this.applyQualityPreset();
     this.initSimulation();
     this.bindHud();
+    this.syncStaticDomLocale();
     this.bindInput();
     this.onResize();
   }
@@ -190,6 +192,14 @@ class WorkshopWebApp implements UIHost {
     this.selectedDifficulty = diff;
   }
 
+  setLanguage(code: LocaleCode): void {
+    setAppLanguage(code);
+    this.syncStaticDomLocale();
+    this.world.refreshLocale(this.workshopName());
+    this.updateHud();
+    if (this.ui.isOpen()) this.ui.render(true);
+  }
+
   startFreshCampaign(startRunning: boolean, showGuide = false): void {
     const sim = new Simulation({ seed: 241226, physical_visits: true });
     sim.manual_rollout = true;
@@ -205,7 +215,7 @@ class WorkshopWebApp implements UIHost {
     this.ui.close();
     this.visitSite('player');
     if (showGuide) this.ui.open('guide');
-    this.tell(`New 90-day season (${this.selectedDifficulty}) started! Build your workshop to beat Vixen & Snowglobe.`);
+    this.tell(t('notices.newSeason', { diff: DIFFICULTIES[this.selectedDifficulty].name }));
     this.updateHud();
   }
 
@@ -278,11 +288,11 @@ class WorkshopWebApp implements UIHost {
   transact(kind: string, data: Record<string, any> = {}): boolean {
     try {
       this.sim.command(kind, data);
-      this.tell('The workshop has its instructions.');
+      this.tell(t('notices.instructions'));
       this.saveCampaign(true);
       return true;
     } catch (e: any) {
-      this.tell(glossary.translateReason(e?.message ?? String(e)) ?? 'Cannot perform action.');
+      this.tell(glossary.translateReason(e?.message ?? String(e)) ?? t('notices.cannotAct'));
       return false;
     }
   }
@@ -293,16 +303,16 @@ class WorkshopWebApp implements UIHost {
       const serialized = this.sim.save();
       delete this.sim.north_pole;
       localStorage.setItem(SAVE_STORAGE_KEY, serialized);
-      if (!quiet) this.tell('Workshop ledger saved to browser storage.');
+      if (!quiet) this.tell(t('notices.saved'));
     } catch {
-      if (!quiet) this.tell('Could not write browser storage.');
+      if (!quiet) this.tell(t('notices.saveFailed'));
     }
   }
 
   loadCampaign(): void {
     const loaded = this.tryLoadStoredSave();
     if (!loaded) {
-      this.tell('There is no saved workshop ledger yet.');
+      this.tell(t('notices.noSave'));
       return;
     }
     this.season = loaded;
@@ -313,7 +323,7 @@ class WorkshopWebApp implements UIHost {
     this.audio.resetSync(this.sim);
     this.world.resetViews();
     this.ui.close();
-    this.tell('Ledger restored paused. Press Space to resume.');
+    this.tell(t('notices.loaded'));
     this.updateHud();
   }
 
@@ -327,7 +337,7 @@ class WorkshopWebApp implements UIHost {
     a.download = `santas-workshop-day${90 - this.season.days_left}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
-    this.tell('Exported workshop ledger JSON.');
+    this.tell(t('notices.exported'));
   }
 
   triggerImportSaveJson(): void {
@@ -349,7 +359,107 @@ class WorkshopWebApp implements UIHost {
   }
 
   onGlossaryChanged(): void {
+    this.syncStaticDomLocale();
+    this.world.refreshLocale(this.workshopName());
     this.updateHud();
+  }
+
+  private localizedWallMode(m: WallMode): string {
+    const map: Record<WallMode, string> = {
+      Cutaway: t('hud.wallCutaway'),
+      Rooms: t('hud.wallRooms'),
+      Low: t('hud.wallLow'),
+      Full: t('hud.wallFull'),
+    };
+    return map[m] ?? m;
+  }
+
+  private localizedQualityLabel(): string {
+    const qMap: Record<'high' | 'medium' | 'low', string> = {
+      high: t('hud.qualityHigh'),
+      medium: t('hud.qualityMedium'),
+      low: t('hud.qualityLow'),
+    };
+    if (this.qualityPreset === 'auto') {
+      return t('hud.graphicsAuto', { eff: qMap[this.effectiveQuality] });
+    }
+    return qMap[this.qualityPreset];
+  }
+
+  private syncStaticDomLocale(): void {
+    document.documentElement.lang = getLanguage();
+    document.title = t('meta.pageTitle');
+
+    const loadTitle = document.getElementById('loading-title');
+    if (loadTitle) loadTitle.textContent = t('meta.gameTitle');
+    const loadSub = document.getElementById('loading-sub');
+    if (loadSub) loadSub.textContent = t('meta.gameSubtitle');
+
+    const cashPill = document.getElementById('cash-pill');
+    if (cashPill) cashPill.title = t('units.bucks');
+
+    const navToggle = document.getElementById('btn-nav-toggle');
+    if (navToggle) navToggle.textContent = t('hud.mapView');
+
+    const navPlayer = document.getElementById('nav-player-name');
+    if (navPlayer) navPlayer.textContent = this.workshopName();
+    const navVixen = document.getElementById('nav-vixen-name');
+    if (navVixen) navVixen.textContent = SITES.vixen.name;
+    const navSnow = document.getElementById('nav-snowglobe-name');
+    if (navSnow) navSnow.textContent = SITES.snowglobe.name;
+    const navSanta = document.getElementById('nav-santa-name');
+    if (navSanta) navSanta.textContent = t('sites.santa');
+    const navOverview = document.getElementById('nav-overview-name');
+    if (navOverview) navOverview.textContent = t('sites.village');
+
+    const wallsBtn = document.getElementById('btn-walls');
+    if (wallsBtn) wallsBtn.textContent = t('hud.walls', { mode: this.localizedWallMode(this.wallMode) });
+    const tiltBtn = document.getElementById('btn-tilt');
+    if (tiltBtn) tiltBtn.textContent = t('hud.tilt', { deg: this.targetElevation });
+    this.syncTiltShiftBtn();
+
+    const qBtn = document.getElementById('btn-quality');
+    if (qBtn) qBtn.textContent = t('hud.graphics', { val: this.localizedQualityLabel() });
+    const fpsBtn = document.getElementById('btn-fps-cap');
+    if (fpsBtn) {
+      const fVal = this.fpsCap === 0 ? t('hud.fpsAuto') : t('hud.fpsVal', { n: this.fpsCap });
+      fpsBtn.textContent = t('hud.fpsLimit', { val: fVal });
+    }
+
+    const navLangSel = document.getElementById('sel-nav-lang') as HTMLSelectElement | null;
+    if (navLangSel) navLangSel.value = getLanguage();
+
+    const raceRibbon = document.getElementById('race-ribbon');
+    if (raceRibbon) raceRibbon.title = t('hud.raceTooltip');
+    const raceCrown = document.getElementById('race-crown');
+    if (raceCrown) raceCrown.textContent = t('units.first');
+    const calPill = document.getElementById('cal-pill');
+    if (calPill) calPill.title = t('hud.daysTooltip');
+    const muteBtn = document.getElementById('btn-mute');
+    if (muteBtn) muteBtn.title = t('hud.muteTooltip');
+    const volSlider = document.getElementById('vol-slider');
+    if (volSlider) volSlider.title = t('hud.volTooltip');
+    const guideBtn = document.getElementById('btn-guide');
+    if (guideBtn) guideBtn.textContent = t('hud.guide');
+    const menuBtn = document.getElementById('btn-menu');
+    if (menuBtn) menuBtn.textContent = t('hud.menu');
+
+    const dockTips: Record<string, string> = {
+      build: t('hud.dockBuild'),
+      research: t('hud.dockResearch'),
+      assign: t('hud.dockAssign'),
+      charts: t('hud.dockCharts'),
+      season: t('hud.dockSeason'),
+    };
+    document.querySelectorAll<HTMLButtonElement>('[data-dock]').forEach((b) => {
+      const k = b.dataset.dock!;
+      if (dockTips[k]) b.title = dockTips[k];
+    });
+    const goalX = document.getElementById('goal-close-btn');
+    if (goalX) goalX.title = t('hud.dismiss');
+
+    const footer = document.getElementById('hud-footer');
+    if (footer) footer.textContent = t('hud.footer');
   }
 
   private applyQualityPreset(): void {
@@ -359,10 +469,7 @@ class WorkshopWebApp implements UIHost {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
     this.sun.setShadowQuality(this.effectiveQuality === 'high' ? 2048 : this.effectiveQuality === 'medium' ? 1024 : 0);
     const qBtn = document.getElementById('btn-quality');
-    if (qBtn) {
-      const label = p === 'auto' ? `Auto (${this.effectiveQuality})` : p[0].toUpperCase() + p.slice(1);
-      qBtn.textContent = `Graphics: ${label}`;
-    }
+    if (qBtn) qBtn.textContent = t('hud.graphics', { val: this.localizedQualityLabel() });
     this.onResize();
   }
 
@@ -371,6 +478,17 @@ class WorkshopWebApp implements UIHost {
     const navMenu = document.getElementById('nav-dropdown')!;
     const navName = document.getElementById('nav-player-name')!;
     navName.textContent = this.workshopName();
+
+    // Populate dropdown language selector
+    const navLangSel = document.getElementById('sel-nav-lang') as HTMLSelectElement | null;
+    if (navLangSel) {
+      navLangSel.innerHTML = LANGUAGES.map((l) => `<option value="${l.code}">${l.nativeName}</option>`).join('');
+      navLangSel.value = getLanguage();
+      navLangSel.addEventListener('change', () => {
+        this.playClick();
+        this.setLanguage(navLangSel.value as LocaleCode);
+      });
+    }
 
     navToggle.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -411,15 +529,12 @@ class WorkshopWebApp implements UIHost {
       this.applyQualityPreset();
     });
     const fpsBtn = document.getElementById('btn-fps-cap')!;
-    const syncFpsBtn = () => {
-      fpsBtn.textContent = `FPS Limit: ${this.fpsCap === 0 ? 'Auto' : this.fpsCap + ' FPS'}`;
-    };
-    syncFpsBtn();
     fpsBtn.addEventListener('click', () => {
       this.playClick();
       const order: glossary.FpsCapOption[] = [0, 60, 30];
       this.fpsCap = glossary.setFpsCap(order[(order.indexOf(this.fpsCap) + 1) % order.length]);
-      syncFpsBtn();
+      const fVal = this.fpsCap === 0 ? t('hud.fpsAuto') : t('hud.fpsVal', { n: this.fpsCap });
+      fpsBtn.textContent = t('hud.fpsLimit', { val: fVal });
     });
 
     document.getElementById('race-ribbon')!.addEventListener('click', () => {
@@ -473,7 +588,7 @@ class WorkshopWebApp implements UIHost {
     });
 
     document.getElementById('pill-storm')!.addEventListener('click', () => {
-      this.tell('2× Letter Rush! Children’s wish letters arrive twice as fast during snow squalls.');
+      this.tell(t('notices.stormInfo'));
     });
     document.getElementById('pill-repair')!.addEventListener('click', () => {
       if (this.repairingRoom !== null) {
@@ -515,10 +630,10 @@ class WorkshopWebApp implements UIHost {
         this.saveCampaign(true);
         this.world.resetViews();
         this.ui.close();
-        this.tell('Imported save ledger (paused). Press Space to resume.');
+        this.tell(t('notices.imported'));
         this.updateHud();
       } catch {
-        this.tell('Invalid or incompatible save JSON file.');
+        this.tell(t('notices.importFailed'));
       }
     });
 
@@ -532,31 +647,32 @@ class WorkshopWebApp implements UIHost {
         return;
       }
     }
-    this.tell('All 8 press rooms are built! Click any press to upgrade it.');
+    this.tell(t('notices.allEightBuilt'));
     this.ui.open('assign', null, 'player');
   }
 
   private cycleWalls(): void {
     this.wallMode = WALL_MODES[(WALL_MODES.indexOf(this.wallMode) + 1) % WALL_MODES.length];
-    document.getElementById('btn-walls')!.textContent = `V · Walls: ${this.wallMode}`;
-    this.tell(`Walls: ${this.wallMode}`);
+    const locMode = this.localizedWallMode(this.wallMode);
+    document.getElementById('btn-walls')!.textContent = t('hud.walls', { mode: locMode });
+    this.tell(t('notices.wallsChanged', { mode: locMode }));
   }
 
   private cycleTilt(): void {
     this.targetElevation = this.targetElevation === 42 ? 58 : this.targetElevation === 58 ? 30 : 42;
-    document.getElementById('btn-tilt')!.textContent = `T · Tilt: ${this.targetElevation}°`;
+    document.getElementById('btn-tilt')!.textContent = t('hud.tilt', { deg: this.targetElevation });
   }
 
   private syncTiltShiftBtn(): void {
     const btn = document.getElementById('btn-tilt-shift')!;
-    btn.textContent = this.tiltShift.enabled ? '✓ Tilt-Shift' : '☐ Tilt-Shift';
+    btn.textContent = this.tiltShift.enabled ? t('hud.tiltShiftOn') : t('hud.tiltShiftOff');
     btn.classList.toggle('sel', this.tiltShift.enabled);
   }
 
   private toggleTiltShift(): void {
     this.tiltShift.enabled = glossary.setTiltShift(!this.tiltShift.enabled);
     this.syncTiltShiftBtn();
-    this.tell(this.tiltShift.enabled ? 'Tilt-Shift ON (active at 30° & 42°)' : 'Tilt-Shift OFF');
+    this.tell(this.tiltShift.enabled ? t('notices.tiltShiftOn') : t('notices.tiltShiftOff'));
   }
 
   private bindInput(): void {
@@ -609,7 +725,9 @@ class WorkshopWebApp implements UIHost {
     );
 
     window.addEventListener('keydown', (e) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) {
+        return;
+      }
       this.audio.unlock();
       const k = e.key.toLowerCase();
       this.keys.add(k);
@@ -637,7 +755,7 @@ class WorkshopWebApp implements UIHost {
       else if (k === 't') this.cycleTilt();
       else if (k === 'u') {
         this.underground = !this.underground;
-        this.tell(this.underground ? 'Underground view: rails & carriers visible.' : 'Underground view hidden.');
+        this.tell(this.underground ? t('notices.undergroundOn') : t('notices.undergroundOff'));
       } else if (k === 'b') this.openBuildNext();
       else if (k === 'r') this.ui.open('research');
       else if (k === 'p' || k === 'm') this.ui.open('assign');
@@ -650,13 +768,13 @@ class WorkshopWebApp implements UIHost {
       } else if (k === 'home') this.overview();
       else if (k === 'tab') {
         e.preventDefault();
-        const [name, pos, film] = this.tours[this.tourIndex++ % this.tours.length];
+        const [nameKey, pos, film] = this.tours[this.tourIndex++ % this.tours.length];
         const sk: SiteKey = this.activeSite === 'vixen' || this.activeSite === 'snowglobe' ? this.activeSite : 'player';
         const [ox, oy, oz] = SITES[sk].offset;
         this.targetFocus.set(pos[0] + ox, pos[1] + oy, pos[2] + oz);
         this.targetFilm = film;
         this.ui.close();
-        this.tell(name);
+        this.tell(t(nameKey));
       } else if (e.key === 'F1') {
         e.preventDefault();
         this.visitSite('player');
@@ -706,7 +824,6 @@ class WorkshopWebApp implements UIHost {
       if (!vis || !inScene) continue;
       const act = this.world.pickMap.get(h.object);
       if (!act) continue;
-      // Fine mechanisms (cabinet tiles, knob, disk, copy dock) take priority over coarse press box
       if (act.kind === 'press') {
         if (!fallback) fallback = act;
         continue;
@@ -720,7 +837,7 @@ class WorkshopWebApp implements UIHost {
     this.playClick();
     if (act.kind === 'stoke') {
       this.world.stokeFire(String(act.data ?? ''));
-      this.tell('Stoked the hearth fire!');
+      this.tell(t('notices.stoked'));
       return;
     }
     if (act.siteKey === 'santa' || act.kind === 'season') {
@@ -790,20 +907,25 @@ class WorkshopWebApp implements UIHost {
       vixen: this.season.stats('vixen'),
       snowglobe: this.season.stats('snowglobe'),
     };
-    document.getElementById('hud-cash')!.textContent = Math.floor(s.cash / 10000).toLocaleString();
-    document.getElementById('hud-days')!.textContent = this.season.finished ? 'DONE' : `${this.season.days_left}d`;
+    document.getElementById('hud-cash')!.textContent = fmtNum(Math.floor(s.cash / 10000));
+    document.getElementById('hud-days')!.textContent = this.season.finished
+      ? t('units.daysDone')
+      : t('units.daysShort', { n: this.season.days_left });
 
     const viewKey: SiteKey = this.activeSite === 'vixen' || this.activeSite === 'snowglobe' ? this.activeSite : 'player';
     const titleEl = document.getElementById('hud-title')!;
     const subEl = document.getElementById('hud-subtitle')!;
     titleEl.textContent =
       this.activeSite === 'santa'
-        ? 'SANTA’S RECEIVING YARD'
+        ? t('sites.santaYard').toUpperCase()
         : viewKey === 'player'
           ? this.workshopName().toUpperCase()
           : SITES[viewKey].name.toUpperCase();
     const vst = stats[viewKey];
-    subEl.textContent = `${vst.delivered.toLocaleString()} delivered · ${Math.round(vst.score).toLocaleString()} pts`;
+    subEl.textContent = t('hud.subtitle', {
+      delivered: fmtNum(vst.delivered),
+      score: fmtNum(Math.round(vst.score)),
+    });
 
     // Speed buttons
     document.querySelectorAll<HTMLButtonElement>('.spd-btn').forEach((b) => {
@@ -841,10 +963,10 @@ class WorkshopWebApp implements UIHost {
     const rushSoon = !s.is_storm && s.completed >= dCfg.gates[2] && cycT >= dCfg.stormStart - 12 && cycT < dCfg.stormStart;
     const stormPill = document.getElementById('pill-storm')!;
     if (s.is_storm) {
-      document.getElementById('pill-storm-txt')!.textContent = 'LETTER RUSH 2×!';
+      document.getElementById('pill-storm-txt')!.textContent = t('hud.stormNow');
       stormPill.classList.remove('hidden');
     } else if (rushSoon) {
-      document.getElementById('pill-storm-txt')!.textContent = `RUSH 2× IN ${Math.max(1, Math.ceil(dCfg.stormStart - cycT))}s`;
+      document.getElementById('pill-storm-txt')!.textContent = t('hud.stormSoon', { s: Math.max(1, Math.ceil(dCfg.stormStart - cycT)) });
       stormPill.classList.remove('hidden');
     } else {
       stormPill.classList.add('hidden');
@@ -854,7 +976,7 @@ class WorkshopWebApp implements UIHost {
     const repPill = document.getElementById('pill-repair')!;
     if (rep) {
       this.repairingRoom = rep.id;
-      document.getElementById('pill-repair-txt')!.textContent = `Fix R${rep.id + 1}`;
+      document.getElementById('pill-repair-txt')!.textContent = t('hud.repairBadge', { r: rep.id + 1 });
       repPill.classList.remove('hidden');
     } else {
       this.repairingRoom = null;
@@ -866,11 +988,13 @@ class WorkshopWebApp implements UIHost {
       const fn = glossary.researchName(s.rollout.feature).slice(0, 14);
       document.getElementById('pill-rollout-txt')!.textContent =
         s.rollout.stage === 'soaking'
-          ? `Canary Soak: ${fn} (${Math.max(0, Math.ceil(s.rollout.end - s.now))}s)`
-          : `Rollout: ${fn} (${s.rollout.done_gids}/${s.rollout.total_gids})`;
+          ? t('hud.rolloutSoak', { name: fn, s: Math.max(0, Math.ceil(s.rollout.end - s.now)) })
+          : t('hud.rolloutProg', { name: fn, done: s.rollout.done_gids, total: s.rollout.total_gids });
       roPill.classList.remove('hidden');
     } else if (s.pending_rollouts.length > 0) {
-      document.getElementById('pill-rollout-txt')!.textContent = `Disk Ready: ${glossary.researchName(s.pending_rollouts[0]).slice(0, 16)} [R]`;
+      document.getElementById('pill-rollout-txt')!.textContent = t('hud.diskReady', {
+        name: glossary.researchName(s.pending_rollouts[0]).slice(0, 16),
+      });
       roPill.classList.remove('hidden');
     } else {
       roPill.classList.add('hidden');
@@ -884,19 +1008,19 @@ class WorkshopWebApp implements UIHost {
     if (!this.goalDismissed && gpusBuilt < 4) {
       let text = '';
       if (s.pending_rollouts.length > 0) {
-        text = 'Next: Roll out ready works disk (click or press R)';
+        text = t('hud.goalRollout');
         this.goalAction = ['research', null];
       } else if (gpusBuilt < 2) {
-        text = `Next: Build a 2nd press (${C.hardware.A100.price} Bucks · click or press B)`;
+        text = t('hud.goalSecondPress', { price: C.hardware.A100.price });
         this.goalAction = ['build', null];
       } else if (!s.researched.includes('tray')) {
-        text = `Next: Research ${glossary.researchName('tray')} (click or press R)`;
+        text = t('hud.goalResearch', { name: glossary.researchName('tray') });
         this.goalAction = ['research', null];
       } else if (!s.researched.includes('continuous')) {
-        text = `Next: Research ${glossary.researchName('continuous')} (click or press R)`;
+        text = t('hud.goalResearch', { name: glossary.researchName('continuous') });
         this.goalAction = ['research', null];
       } else if (!s.masters.includes('medium')) {
-        text = `Next: Unlock ${glossary.modelName('medium')} (${C.models.medium.price} Bucks · click)`;
+        text = t('hud.goalUnlockModel', { name: glossary.modelName('medium'), price: C.models.medium.price });
         this.goalAction = ['master', 'medium'];
       }
       if (text) {
@@ -914,12 +1038,12 @@ class WorkshopWebApp implements UIHost {
     const bar = document.getElementById('loading-bar-fill')!;
     const status = document.getElementById('loading-status')!;
     bar.style.width = '35%';
-    status.textContent = 'Loading sculpted sleigh, reindeer & storybook elves…';
+    status.textContent = t('meta.loadingAssets');
 
     await this.world.load(this.workshopName());
 
     bar.style.width = '100%';
-    status.textContent = 'Ready!';
+    status.textContent = t('meta.loadingReady');
     setTimeout(() => {
       document.getElementById('loading-overlay')!.classList.add('hidden');
     }, 180);
@@ -929,13 +1053,12 @@ class WorkshopWebApp implements UIHost {
     this.ui.open('start');
 
     this.lastFrameMs = performance.now();
-    requestAnimationFrame((t) => this.loop(t));
+    requestAnimationFrame((ts) => this.loop(ts));
   }
 
   private loop(nowMs: number): void {
-    requestAnimationFrame((t) => this.loop(t));
+    requestAnimationFrame((ts) => this.loop(ts));
 
-    // Optional FPS cap for battery / low-power laptops
     if (this.fpsCap > 0) {
       const minInterval = 1000 / this.fpsCap;
       if (nowMs - this.lastRenderedMs < minInterval - 1.2) return;
@@ -947,7 +1070,6 @@ class WorkshopWebApp implements UIHost {
     const dt = Math.min(0.25, rawDtMs / 1000);
     const nowSec = nowMs / 1000;
 
-    // Gentle auto hardware quality scaler (ignore startup/tab-switch hitches; only step down on sustained < 22 FPS)
     if (rawDtMs < 180) this.smoothFrameMs = lerp(this.smoothFrameMs, rawDtMs, 0.05);
     if (this.qualityPreset === 'auto' && !this.ui.isModal() && nowSec > 8.0) {
       this.autoCheckAccum += dt;
@@ -963,7 +1085,6 @@ class WorkshopWebApp implements UIHost {
       }
     }
 
-    // Advance deterministic simulation
     const endedBefore = this.season.finished;
     if (this.speed > 0) {
       if (endedBefore) this.season.advanceOvertime(dt * this.speed);
@@ -977,10 +1098,9 @@ class WorkshopWebApp implements UIHost {
         this.seasonRecorded = true;
       }
       this.ui.open('ending');
-      this.tell('Christmas Morning! Official 90-day scores recorded — your workshop keeps humming in overtime.');
+      this.tell(t('notices.christmasMorning'));
     }
 
-    // Storm mood & keyboard panning
     this.stormMood += ((this.sim.is_storm ? 1 : 0) - this.stormMood) * Math.min(1, dt * 2.4);
     if (!this.ui.isModal()) {
       const mx = Number(this.keys.has('d') || this.keys.has('arrowright')) - Number(this.keys.has('a') || this.keys.has('arrowleft'));
@@ -1023,7 +1143,6 @@ class WorkshopWebApp implements UIHost {
     this.audio.syncSim(this.sim, nowSec);
     this.ui.update(nowSec);
 
-    // Feed sim.log milestones/research/faults to toast
     for (const entry of this.sim.log) {
       if (entry.at > this.lastToastAt) {
         this.lastToastAt = entry.at;
@@ -1038,20 +1157,19 @@ class WorkshopWebApp implements UIHost {
     if (nowSec > this.toastUntil) document.getElementById('toast-bar')!.classList.add('hidden');
     if (nowSec > this.noticeUntil) document.getElementById('notice-bar')!.classList.add('hidden');
 
-    // Throttled hover tooltip (12 Hz)
+    // Throttled hover tooltip (12 Hz) — resolved dynamically so language switches apply immediately
     if (!this.ui.isModal() && !this.dragStart && nowSec - this.lastPickTime > 0.08) {
       this.lastPickTime = nowSec;
       this.hoveredAction = this.pickWorld();
       const tip = document.getElementById('hover-tooltip')!;
       if (this.hoveredAction) {
-        tip.textContent = this.hoveredAction.help;
+        tip.textContent = this.world.resolvePickHelp(this.hoveredAction);
         tip.classList.remove('hidden');
       } else {
         tip.classList.add('hidden');
       }
     }
 
-    // Throttled HUD & FPS meter update (4 Hz)
     if (nowSec - this.lastHudUpdate > 0.25) {
       this.lastHudUpdate = nowSec;
       this.updateHud();
@@ -1062,7 +1180,6 @@ class WorkshopWebApp implements UIHost {
       }
     }
 
-    // Autosave every 30 simulation seconds
     if (this.sim.now - this.lastAutoSave >= 30) {
       this.saveCampaign(true);
       this.lastAutoSave = this.sim.now;
@@ -1074,5 +1191,5 @@ const app = new WorkshopWebApp();
 app.start().catch((err) => {
   console.error(err);
   const st = document.getElementById('loading-status');
-  if (st) st.textContent = `Failed to load: ${err?.message ?? err}`;
+  if (st) st.textContent = t('meta.loadingFailed', { err: err?.message ?? String(err) });
 });

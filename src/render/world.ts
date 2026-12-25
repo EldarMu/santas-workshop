@@ -5,6 +5,8 @@
  */
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { fmtNum, getLanguage, t as tr } from '../i18n';
+import * as glossary from '../sim/glossary';
 import * as L from '../sim/layout';
 import { courierRoute, SITES, type NorthPoleSeason, type SiteStats } from '../sim/season';
 import { C, type Simulation } from '../sim/simulation';
@@ -195,13 +197,13 @@ function getPatienceSpriteMaterial(kind: 'warn' | 'crit'): THREE.SpriteMaterial 
   return mat;
 }
 
-const CHART_DEFS: Array<[string, keyof SiteStats, string, string]> = [
-  ['FIRST PRESENT · P95', 'serve_first_p95', 's', 'pine'],
-  ['BETWEEN PRESENTS · P95', 'gap_p95', 's', 'blue'],
-  ['COMPLETE SLED · P95', 'bundle_p95', 's', 'berry'],
-  ['TOYS MADE / SECOND', 'throughput', '/s', 'pine'],
-  ['LETTERS WAITING', 'queue', '', 'berry'],
-  ['SATISFIED WISHES', 'satisfaction', '%', 'blue'],
+const CHART_DEFS: Array<[string, keyof SiteStats, string | null, string]> = [
+  ['world.wallChartFirst', 'serve_first_p95', 'units.sec', 'pine'],
+  ['world.wallChartGap', 'gap_p95', 'units.sec', 'blue'],
+  ['world.wallChartBundle', 'bundle_p95', 'units.sec', 'berry'],
+  ['world.wallChartRate', 'throughput', 'units.perSec', 'pine'],
+  ['world.wallChartQueue', 'queue', null, 'berry'],
+  ['world.wallChartSat', 'satisfaction', 'units.pct', 'blue'],
 ];
 
 function ptSegDist(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
@@ -291,9 +293,9 @@ interface WallChartCanvas {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   tex: THREE.CanvasTexture;
-  title: string;
+  titleKey: string;
   key: keyof SiteStats;
-  unit: string;
+  unitKey: string | null;
   colorHex: string;
 }
 
@@ -355,6 +357,8 @@ class WorkshopSite {
   private castOffset: number;
   private lastBoardUpdate = -1;
   private worldGlobe: THREE.Group | null = null;
+  private localeUpdaters: Array<() => void> = [];
+  private emptyRoomLabels = new Map<number, { setText: (s: string) => void }>();
 
   constructor(
     key: SiteKey,
@@ -446,8 +450,8 @@ class WorkshopSite {
 
     // 4) Dynamic timber workshop marquee on front apron
     const boardCol = key === 'player' ? 'berry' : key === 'vixen' ? 'copper' : 'blue';
-    const subTxt =
-      key === 'player' ? 'NORTH POLE TOYMAKERS' : key === 'vixen' ? 'NORTH POLE MILLWORKS' : 'NORTH POLE SPECIALIST WORKS';
+    const subKey =
+      key === 'player' ? 'world.marqueeSubPlayer' : key === 'vixen' ? 'world.marqueeSubVixen' : 'world.marqueeSubSnowglobe';
     const signR = new THREE.Group();
     signR.position.set(-9.0, -18.35, -0.22);
     this.root.add(signR);
@@ -461,16 +465,27 @@ class WorkshopSite {
     f.box(signR, [0, 0, 1.39], [9.20, 0.34, 0.13], 'snow', { tex: 'snow', repeat: [4, 1] });
     mergeStaticGroup(signR);
     this.marqueeTitle = f.textPlane(signR, workshopDisplayName.toUpperCase(), [0, -0.165, 0.98], 7.8, 0.38, 'cream', null, 58);
-    f.textPlane(signR, subTxt, [0, -0.165, 0.68], 6.4, 0.18, 'gold', null, 34);
-    this.registerPick(signR, 'charts', null, 'Inspect this workshop and performance charts', [0, 0, 0.9, 4.6, 0.25, 0.65]);
+    const marqueeSub = f.textPlane(signR, tr(subKey), [0, -0.165, 0.68], 6.4, 0.18, 'gold', null, 34);
+    this.localeUpdaters.push(() => marqueeSub.setText(tr(subKey)));
+    this.registerPick(signR, 'charts', 'marquee', 'Inspect this workshop and performance charts', [0, 0, 0.9, 4.6, 0.25, 0.65]);
 
     // 5) Office interactive elements + Head Elf nameplate text + 6 live Canvas2D wall charts + spinning world globe
     const officePick = new THREE.Object3D();
     officePick.position.set(-7.62, 5.8, 0.86);
     this.productionRoot.add(officePick);
-    this.registerPick(officePick, 'charts', null, 'Head elf: open historical performance charts', [0, 0, 0.3, 1.4, 0.9, 0.7]);
+    this.registerPick(officePick, 'charts', 'office', 'Head elf: open historical performance charts', [0, 0, 0.3, 1.4, 0.9, 0.7]);
     this.buildWallCharts();
-    f.textPlane(this.productionRoot, `${SITES[key].head.toUpperCase()} · HEAD ELF`, [-7.5, 4.715, 1.00], 2.02, 0.22, 'cream', null, 40);
+    const headPlaque = f.textPlane(
+      this.productionRoot,
+      tr('world.headElfPlaque', { head: SITES[key].head.toUpperCase() }),
+      [-7.5, 4.715, 1.00],
+      2.02,
+      0.22,
+      'cream',
+      null,
+      40,
+    );
+    this.localeUpdaters.push(() => headPlaque.setText(tr('world.headElfPlaque', { head: SITES[key].head.toUpperCase() })));
 
     // Stationary tilted brass meridian cradle + independently spinning Earth globe (North Pole aligned with +Z!)
     const globeCradle = new THREE.Group();
@@ -507,7 +522,19 @@ class WorkshopSite {
       this.productionRoot.add(pl);
       f.box(pl, [0, 0, 0], [2.4, 0.12, 0.45], 'wood_dark', { tex: 'wood' });
       f.box(pl, [0, -0.075, 0], [2.33, 0.035, 0.38], 'pine_dark', { tex: 'enamel' });
-      f.textPlane(pl, `${C.models[mKey].name}\n${C.models[mKey].price} WISH BUCKS`, [0, -0.10, 0.02], 2.2, 0.34, 'cream', null, 36);
+      const mPlaque = f.textPlane(
+        pl,
+        tr('world.modelPlaque', { name: glossary.modelName(mKey), price: C.models[mKey].price }),
+        [0, -0.10, 0.02],
+        2.2,
+        0.34,
+        'cream',
+        null,
+        36,
+      );
+      this.localeUpdaters.push(() =>
+        mPlaque.setText(tr('world.modelPlaque', { name: glossary.modelName(mKey), price: C.models[mKey].price })),
+      );
       this.registerPick(pl, 'master', mKey, `${C.models[mKey].name}: select or purchase master mould`, [0, 0.5, 0.2, 1.2, 0.8, 0.55]);
     }
     const northMoulds = this.building.wallFor('Master moulds', 'north')?.node ?? this.productionRoot;
@@ -516,7 +543,8 @@ class WorkshopSite {
     northMoulds.add(mBoard);
     f.box(mBoard, [0, 0, 0], [9.0, 0.22, 2.30], 'wood_dark', { tex: 'wood', castShadow: false });
     f.box(mBoard, [0, -0.05, 0], [8.7, 0.16, 2.06], 'pine_dark', { tex: 'enamel', castShadow: false });
-    f.textPlane(mBoard, 'WORKING LINES', [0, -0.15, 0.82], 4.6, 0.36, 'gold', null, 46);
+    const wlHeader = f.textPlane(mBoard, tr('world.workingLines'), [0, -0.15, 0.82], 4.6, 0.36, 'gold', null, 46);
+    this.localeUpdaters.push(() => wlHeader.setText(tr('world.workingLines')));
     this.assignmentSummary = f.textPlane(mBoard, '', [0, -0.15, -0.25], 8.0, 0.50, 'cream', null, 34);
     for (let i = 0; i < 8; i++) {
       const px = -3.65 + i * 1.04;
@@ -529,11 +557,17 @@ class WorkshopSite {
     //    wall tool board & pressure gauge stand are ALL exported 1:1 in workshop_interior.glb!)
     this.testHead = f.cylinder(this.productionRoot, [18, 5.1, 1.23], 0.055, 0.32, 'copper', { metal: true, segs: 10 });
     this.researchBulb = f.sphere(this.productionRoot, [18.0, 5.25, 1.885], 0.105, 'pine_dark', { metal: true, small: true });
-    this.registerPick(this.testHead, 'research', null, 'Engineering Disk Test Jig: research & roll out works disks', [0, 0, 0, 0.65, 0.55, 0.65]);
-    f.textPlane(this.productionRoot, 'WORKS DISKS', [14.0, 4.84, 0.85], 1.1, 0.14, 'cream', null, 32);
-    f.textPlane(this.productionRoot, 'TESTED DISKS', [15.6, 4.84, 0.85], 1.1, 0.14, 'cream', null, 32);
-    f.textPlane(this.productionRoot, 'TEST JIG', [18.0, 4.992, 1.46], 0.62, 0.11, 'wood_dark', null, 32);
-    f.textPlane(this.productionRoot, 'TOOLS · FIT · CHECK', [20.8, 8.26, 1.79], 2.0, 0.20, 'wood_dark', null, 36);
+    this.registerPick(this.testHead, 'research', 'jig', 'Engineering Disk Test Jig: research & roll out works disks', [0, 0, 0, 0.65, 0.55, 0.65]);
+    const pDisks = f.textPlane(this.productionRoot, tr('world.setupDisksPlaque'), [14.0, 4.84, 0.85], 1.1, 0.14, 'cream', null, 32);
+    const pTested = f.textPlane(this.productionRoot, tr('world.testedDisksPlaque'), [15.6, 4.84, 0.85], 1.1, 0.14, 'cream', null, 32);
+    const pJig = f.textPlane(this.productionRoot, tr('world.testJigPlaque'), [18.0, 4.992, 1.46], 0.62, 0.11, 'wood_dark', null, 32);
+    const pTools = f.textPlane(this.productionRoot, tr('world.toolsPlaque'), [20.8, 8.26, 1.79], 2.0, 0.20, 'wood_dark', null, 36);
+    this.localeUpdaters.push(
+      () => pDisks.setText(tr('world.setupDisksPlaque')),
+      () => pTested.setText(tr('world.testedDisksPlaque')),
+      () => pJig.setText(tr('world.testJigPlaque')),
+      () => pTools.setText(tr('world.toolsPlaque')),
+    );
 
     this.gaugeNeedle = new THREE.Group();
     this.gaugeNeedle.position.set(20.8, 7.015, 1.02);
@@ -549,7 +583,7 @@ class WorkshopSite {
     f.box(rBoard, [0, -0.075, 0], [5.53, 0.035, 1.33], 'pine_dark', { tex: 'enamel', castShadow: false });
     this.researchText = f.textPlane(rBoard, '', [0, -0.10, 0.22], 5.2, 0.56, 'cream', null, 40);
     this.researchDetail = f.textPlane(rBoard, '', [0, -0.10, -0.32], 5.2, 0.42, 'gold', null, 30);
-    this.registerPick(rBoard, 'research', null, 'Open works-disk research & rollout controls', [0, 0, 0, 2.8, 0.18, 0.7]);
+    this.registerPick(rBoard, 'research', 'board', 'Open works-disk research & rollout controls', [0, 0, 0, 2.8, 0.18, 0.7]);
 
     // 8) Reception Waiting Room wall clock & capacity plaque (4-legged counter & collection bench are in workshop_interior.glb!)
     const northRec = this.building.wallFor('Reception & sleds', 'north')?.node ?? this.productionRoot;
@@ -564,7 +598,8 @@ class WorkshopSite {
     f.sphere(this.clockHand, [0, 0, 0], 0.030, 'gold', { metal: true, small: true, castShadow: false });
     f.box(northRec, [-18, -1.87, 1.74 - CutawayBuilding.BASE], [3.45, 0.12, 0.66], 'wood_dark', { castShadow: false });
     f.box(northRec, [-18, -1.94, 1.74 - CutawayBuilding.BASE], [3.38, 0.03, 0.59], 'pine_dark', { castShadow: false });
-    f.textPlane(northRec, 'WAITING ROOM\n48 PLACES', [-18, -1.965, 1.74 - CutawayBuilding.BASE], 3.2, 0.50, 'cream', null, 40);
+    const waitPlaque = f.textPlane(northRec, tr('world.waitingRoomPlaque'), [-18, -1.965, 1.74 - CutawayBuilding.BASE], 3.2, 0.50, 'cream', null, 40);
+    this.localeUpdaters.push(() => waitPlaque.setText(tr('world.waitingRoomPlaque')));
 
     // 9) Letter Cutters + floor-supported "ADD CUTTER" plaques (support=True posts to floor!)
     for (let i = 0; i < 3; i++) {
@@ -579,7 +614,8 @@ class WorkshopSite {
           f.rod(sign, [sg * 1.44 * 0.33, 0, -0.245], [sg * 1.44 * 0.33, 0, -0.75], 0.025, 'wood_dark', { metal: false });
         }
         mergeStaticGroup(sign);
-        f.textPlane(sign, 'ADD CUTTER\n45 WISH BUCKS', [0, -0.10, 0.02], 1.3, 0.36, 'cream', null, 34);
+        const addCutPlaque = f.textPlane(sign, tr('world.addCutterPlaque'), [0, -0.10, 0.02], 1.3, 0.36, 'cream', null, 34);
+        this.localeUpdaters.push(() => addCutPlaque.setText(tr('world.addCutterPlaque')));
         this.registerPick(sign, 'buy_cutter', null, 'Install another letter cutter for 45 Wish Bucks', [0, 0, 0, 0.75, 0.2, 0.3]);
         this.productionRoot.add(sign);
         this.cutterSigns.set(i, sign);
@@ -590,8 +626,9 @@ class WorkshopSite {
     const arch = new THREE.Group();
     arch.position.set(-6.2, -4.55, 0);
     this.productionRoot.add(arch);
-    this.routerText = f.textPlane(arch, 'ROTATING SELECTOR', [0, -0.095, 1.88], 2.95, 0.24, 'gold', null, 34);
-    f.textPlane(arch, 'DISPATCH ROUTER\nCLICK TO SWITCH', [0, -0.605, 1.26], 1.46, 0.26, 'cream', null, 30);
+    this.routerText = f.textPlane(arch, tr('world.routerModeRound'), [0, -0.095, 1.88], 2.95, 0.24, 'gold', null, 34);
+    const routerPlaque = f.textPlane(arch, tr('world.routerPlaque'), [0, -0.605, 1.26], 1.46, 0.26, 'cream', null, 30);
+    this.localeUpdaters.push(() => routerPlaque.setText(tr('world.routerPlaque')));
 
     this.routerWheel = new THREE.Group();
     this.routerWheel.position.set(0.32, 0, 1.46);
@@ -670,7 +707,7 @@ class WorkshopSite {
     north.add(root);
 
     for (let i = 0; i < CHART_DEFS.length; i++) {
-      const [title, key, unit, colName] = CHART_DEFS[i];
+      const [titleKey, key, unitKey, colName] = CHART_DEFS[i];
       const p = new THREE.Group();
       p.position.set(((i % 3) - 1) * 3.3, 0, 2.6 - Math.floor(i / 3) * 1.13);
       root.add(p);
@@ -691,21 +728,23 @@ class WorkshopSite {
       const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex }));
       mesh.position.set(0, -0.095, 0);
       p.add(mesh);
-      this.registerPick(p, 'charts', null, 'Head elf: open historical performance charts', [0, 0, 0, 1.54, 0.12, 0.49]);
+      this.registerPick(p, 'charts', 'office', 'Head elf: open historical performance charts', [0, 0, 0, 1.54, 0.12, 0.49]);
 
-      this.wallCharts.push({ canvas, ctx, tex, title, key, unit, colorHex: resolveHex(colName) });
+      this.wallCharts.push({ canvas, ctx, tex, titleKey, key, unitKey, colorHex: resolveHex(colName) });
     }
   }
 
   private redrawWallCharts(season: NorthPoleSeason): void {
     const hist = season.history;
-    const sig = `${hist.length}|${hist.length > 0 ? hist[hist.length - 1].at : 0}`;
+    const sig = `${getLanguage()}|${glossary.isTechnical() ? 1 : 0}|${hist.length}|${hist.length > 0 ? hist[hist.length - 1].at : 0}`;
     if (sig === this.lastChartSig) return;
     this.lastChartSig = sig;
     const cur = season.stats(this.key);
 
     for (const ch of this.wallCharts) {
       const { ctx, canvas } = ch;
+      const title = tr(ch.titleKey);
+      const unit = ch.unitKey ? tr(ch.unitKey) : '';
       ctx.fillStyle = '#f6ebd0';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.strokeStyle = '#c4a878';
@@ -717,15 +756,15 @@ class WorkshopSite {
         ctx.stroke();
       }
       ctx.fillStyle = '#2a180d';
-      ctx.font = '700 28px Georgia, serif';
+      ctx.font = '700 26px Georgia, "Noto Serif CJK SC", "PingFang SC", "Hiragino Sans", "Malgun Gothic", "Microsoft YaHei", serif';
       ctx.textAlign = 'left';
-      ctx.fillText(ch.title, 26, 38);
+      ctx.fillText(title, 26, 38, 420);
 
       const val = cur[ch.key];
       ctx.fillStyle = ch.colorHex;
-      ctx.font = '700 46px "Segoe UI", sans-serif';
+      ctx.font = '700 44px "Segoe UI", "PingFang SC", "Hiragino Sans", "Malgun Gothic", "Microsoft YaHei", sans-serif';
       ctx.textAlign = 'right';
-      ctx.fillText(val !== null && val !== undefined ? `${Number(val).toFixed(1)}${ch.unit}` : '—', 614, 122);
+      ctx.fillText(val !== null && val !== undefined ? `${Number(val).toFixed(1)}${unit}` : '—', 614, 122);
 
       const series: number[] = [];
       for (const h of hist) {
@@ -733,7 +772,7 @@ class WorkshopSite {
         if (typeof v === 'number') series.push(v);
       }
       if (series.length > 1) {
-        const maxV = ch.unit === '%' ? 100 : Math.max(1, ...series);
+        const maxV = ch.unitKey === 'units.pct' ? 100 : Math.max(1, ...series);
         ctx.beginPath();
         for (let i = 0; i < series.length; i++) {
           const x = 26 + (i / (series.length - 1)) * 410;
@@ -858,7 +897,8 @@ class WorkshopSite {
           this.f.rod(pl, [sg * 3.0 * 0.33, 0, -0.39], [sg * 3.0 * 0.33, 0, -0.56], 0.025, 'wood_dark', { metal: false });
         }
         mergeStaticGroup(r);
-        this.f.textPlane(pl, `ROOM ${i + 1}\nCLICK TO BUILD PRESS`, [0, -0.10, 0.02], 2.8, 0.58, 'cream', null, 40);
+        const empLbl = this.f.textPlane(pl, tr('world.emptyRoomPlaque', { r: i + 1 }), [0, -0.10, 0.02], 2.8, 0.58, 'cream', null, 40);
+        this.emptyRoomLabels.set(i, empLbl);
         this.registerPick(r, 'build', i, `Room ${i + 1} (empty): click to build a new toy press`, [x + 5, -y - 1, 0.25, 4.7, 1.8, 0.45]);
         this.emptyRooms.set(i, r);
       }
@@ -878,6 +918,7 @@ class WorkshopSite {
       this.unregisterPickSubtree(empty);
       this.productionRoot.remove(empty);
       this.emptyRooms.delete(i);
+      this.emptyRoomLabels.delete(i);
     }
     const [x, y] = C.ports[i];
     this.presses.set(i, new Press(this.f, this.productionRoot, gpu, [x + 5, -y - 1, 0], this.registerPick));
@@ -1249,19 +1290,23 @@ class WorkshopSite {
       this.redrawWallCharts(season);
 
       if (this.key !== 'player') {
-        this.researchText.setText('INSTALLED WORKS DISKS\nFIXED REFERENCE CONFIGURATION');
-        this.researchDetail.setText('Inspect any press · learn from its mechanisms');
+        this.researchText.setText(tr('world.refDisksBoard'));
+        this.researchDetail.setText(tr('world.refDisksDetail'));
       } else {
         const cur = sim.research_job;
         if (cur) {
-          this.researchText.setText(`RESEARCHING\n${C.research[cur.feature].name.toUpperCase()}`);
-          this.researchDetail.setText(`${Math.max(0, cur.end - sim.now).toFixed(1)}s remaining`);
+          this.researchText.setText(tr('world.researchingBoard', { name: glossary.researchName(cur.feature).toUpperCase() }));
+          this.researchDetail.setText(tr('world.researchingDetail', { s: Math.max(0, cur.end - sim.now).toFixed(1) }));
         } else if (sim.pending_rollouts.length > 0) {
-          this.researchText.setText(`DISK READY ON TEST JIG\n${C.research[sim.pending_rollouts[0]].name.toUpperCase()}`);
-          this.researchDetail.setText('Open Research [R] to roll out');
+          this.researchText.setText(
+            tr('world.diskReadyBoard', { name: glossary.researchName(sim.pending_rollouts[0]).toUpperCase() }),
+          );
+          this.researchDetail.setText(tr('world.diskReadyDetail'));
         } else {
-          this.researchText.setText(`WORKS DISKS RESEARCHED\n${sim.researched.length} / ${Object.keys(C.research).length}`);
-          this.researchDetail.setText('Click bench or press R to research');
+          this.researchText.setText(
+            tr('world.researchedBoard', { done: sim.researched.length, total: Object.keys(C.research).length }),
+          );
+          this.researchDetail.setText(tr('world.researchedDetail'));
         }
       }
 
@@ -1276,10 +1321,14 @@ class WorkshopSite {
         this.pegs[i].material = getStorybookMaterial({ color: rep ? 'red' : has ? 'gold' : 'wood_dark', metal: true });
       }
       const activeRooms = sim.gpus.filter((g) => g.status !== 'EMPTY').length;
-      this.assignmentSummary.setText(`${activeRooms} / 8 ROOMS BUILT · CLICK TO CONFIGURE`);
+      this.assignmentSummary.setText(tr('world.roomsConfigured', { n: activeRooms }));
 
-      const rLbl = { round: 'ROTATING SELECTOR', least: 'WORK-AWARE SELECTOR', affinity: 'OPENING-AWARE SELECTOR' }[sim.router];
-      this.routerText.setText(`${sim.pending.length} LETTERS QUEUED · ${rLbl}`);
+      const rLbl = {
+        round: tr('world.routerModeRound'),
+        least: tr('world.routerModeLeast'),
+        affinity: tr('world.routerModeAffinity'),
+      }[sim.router];
+      this.routerText.setText(tr('world.routerQueued', { n: sim.pending.length, mode: rLbl }));
       setHpr(this.routerWheel, sim.router_cursor * 45);
       this.routerCassette.material = getStorybookMaterial({
         color: { round: 'copper', least: 'gold', affinity: 'green' }[sim.router],
@@ -1296,6 +1345,18 @@ class WorkshopSite {
         }
       }
     }
+  }
+
+  refreshLocale(displayName: string): void {
+    this.marqueeTitle.setText(displayName.toUpperCase());
+    for (const fn of this.localeUpdaters) fn();
+    for (const [idx, lbl] of this.emptyRoomLabels) {
+      lbl.setText(tr('world.emptyRoomPlaque', { r: idx + 1 }));
+    }
+    for (const p of this.presses.values()) p.refreshLocale();
+    for (const c of this.cutters) c.refreshLocale();
+    this.lastChartSig = '';
+    this.lastBoardUpdate = -1;
   }
 
   resetViews(): void {
@@ -1337,6 +1398,8 @@ export class NorthPoleWorld {
   private lastNowSec = 0;
   private mapBanners: THREE.Group[] = [];
   private playerBannerTitle: { setText: (s: string) => void } | null = null;
+  private worldLocaleUpdaters: Array<() => void> = [];
+  private lastPlayerName = '';
   private snowMesh!: THREE.InstancedMesh;
   private snowData: Array<{ ox: number; oy: number; oz: number; speed: number; phase: number }> = [];
   private snowDummy = new THREE.Object3D();
@@ -1348,6 +1411,7 @@ export class NorthPoleWorld {
   }
 
   async load(workshopName: string): Promise<void> {
+    this.lastPlayerName = workshopName;
     const loader = new GLTFLoader();
     const loadGlb = (url: string, cast = true) =>
       new Promise<THREE.Group>((resolve, reject) => {
@@ -1443,7 +1507,7 @@ export class NorthPoleWorld {
     registerGlobal(santaPick, {
       siteKey: 'santa',
       kind: 'season',
-      data: null,
+      data: 'sleigh',
       help: 'Santa’s sleigh · countdown, factory output and deliveries',
     });
 
@@ -1521,7 +1585,7 @@ export class NorthPoleWorld {
       f.box(pl, [0, -0.045, 0], [1.16, 0.02, 0.30], 'pine_dark');
       const dispName = key === 'player' ? workshopName : SITES[key].name;
       const nameLbl = f.textPlane(pl, dispName, [0, -0.06, 0.065], 1.10, 0.14, 'cream', null, 34);
-      const countLbl = f.textPlane(pl, '0 TOYS', [0, -0.06, -0.075], 1.10, 0.16, 'gold', null, 40);
+      const countLbl = f.textPlane(pl, tr('world.bayToys', { n: 0 }), [0, -0.06, -0.075], 1.10, 0.16, 'gold', null, 40);
       this.bayLabels.set(key, { name: nameLbl, count: countLbl });
 
       const stack = new THREE.Group();
@@ -1532,7 +1596,7 @@ export class NorthPoleWorld {
       const bayPick = new THREE.Mesh(cachedBoxGeom(3.5, 1.1, 1.2), new THREE.MeshBasicMaterial({ visible: false }));
       bayPick.position.set(x, -40.45, 0.6);
       yard.add(bayPick);
-      registerGlobal(bayPick, { siteKey: 'santa', kind: 'season', data: null, help: `Santa’s receiving counter for ${dispName}` });
+      registerGlobal(bayPick, { siteKey: 'santa', kind: 'season', data: `bay_${key}`, help: `Santa’s receiving counter for ${dispName}` });
     }
 
     // Carved timber & snow-capped Christmas Countdown Board (sits directly behind the draped garland in santa_yard_decor!)
@@ -1545,12 +1609,12 @@ export class NorthPoleWorld {
       f.rod(calBoard, [px, -30.3, 0], [px, -30.3, 3.82], 0.10, 'wood_dark', { metal: false });
     }
     mergeStaticGroup(calBoard);
-    this.calendarTitle = f.textPlane(yard, '90 DAYS UNTIL CHRISTMAS', [0, -30.47, 3.05], 15.6, 0.82, 'gold', null, 68);
+    this.calendarTitle = f.textPlane(yard, tr('units.daysUntilChristmas', { n: 90 }), [0, -30.47, 3.05], 15.6, 0.82, 'gold', null, 68);
     this.calendarScore = f.textPlane(yard, '', [0, -30.47, 2.35], 15.6, 0.44, 'cream', null, 40);
     const calPick = new THREE.Mesh(cachedBoxGeom(17.5, 0.6, 2.6), new THREE.MeshBasicMaterial({ visible: false }));
     calPick.position.set(0, -30.3, 2.7);
     yard.add(calPick);
-    registerGlobal(calPick, { siteKey: 'santa', kind: 'season', data: null, help: 'Christmas calendar and all three factory scores' });
+    registerGlobal(calPick, { siteKey: 'santa', kind: 'season', data: 'calendar', help: 'Christmas calendar and all three factory scores' });
   }
 
   private buildRoadsAndLandscape(workshopName: string): void {
@@ -1620,7 +1684,8 @@ export class NorthPoleWorld {
       f.box(hut, [-0.7, -1.1, 0.45], [0.52, 0.3, 0.65], 'copper', { metal: true });
       f.sphere(hut, [1.58, -0.56, 1.26], 0.075, 'gold', { glow: true, small: true });
       mergeStaticGroup(hut);
-      f.textPlane(hut, 'LETTERS', [0, -1.08, 1.08], 1.8, 0.30, 'gold', null, 40);
+      const hutLbl = f.textPlane(hut, tr('world.lettersHut'), [0, -1.08, 1.08], 1.8, 0.30, 'gold', null, 40);
+      this.worldLocaleUpdaters.push(() => hutLbl.setText(tr('world.lettersHut')));
     }
 
     // Courier road lanterns (merged into minimal draw calls!)
@@ -1713,9 +1778,15 @@ export class NorthPoleWorld {
       f.box(b, [0, 0, 0], [35.0, 0.10, 4.15], 'pine_dark', { castShadow: false });
       const titleStr = (key === 'player' ? workshopName : SITES[key].name).toUpperCase();
       const tLbl = f.textPlane(b, titleStr, [0, -0.14, 0.65], 32.5, 2.25, 'cream', null, 88);
-      const sub = key === 'player' ? 'NORTH POLE TOYMAKERS' : key === 'vixen' ? '8 INDEPENDENT PRESSES' : '5 PREPARE · 3 MAKE';
-      f.textPlane(b, sub, [0, -0.14, -1.15], 28.5, 1.25, 'gold', null, 52);
-      if (key === 'player') this.playerBannerTitle = tLbl;
+      const subKey =
+        key === 'player' ? 'world.marqueeSubPlayer' : key === 'vixen' ? 'world.bannerSubVixen' : 'world.bannerSubSnowglobe';
+      const sLbl = f.textPlane(b, tr(subKey), [0, -0.14, -1.15], 28.5, 1.25, 'gold', null, 52);
+      if (key === 'player') {
+        this.playerBannerTitle = tLbl;
+      } else {
+        this.worldLocaleUpdaters.push(() => tLbl.setText(SITES[key].name.toUpperCase()));
+      }
+      this.worldLocaleUpdaters.push(() => sLbl.setText(tr(subKey)));
       this.mapBanners.push(b);
     }
   }
@@ -1743,9 +1814,84 @@ export class NorthPoleWorld {
   }
 
   setPlayerName(name: string): void {
+    this.lastPlayerName = name;
     this.sites.player.marqueeTitle.setText(name.toUpperCase());
     this.bayLabels.get('player')?.name.setText(name);
     this.playerBannerTitle?.setText(name.toUpperCase());
+    this.lastCalendarSig = '';
+  }
+
+  refreshLocale(playerName: string): void {
+    this.lastPlayerName = playerName;
+    if (!this.sites) return;
+    this.sites.player.refreshLocale(playerName);
+    this.sites.vixen.refreshLocale(SITES.vixen.name);
+    this.sites.snowglobe.refreshLocale(SITES.snowglobe.name);
+    this.bayLabels.get('player')?.name.setText(playerName);
+    this.bayLabels.get('vixen')?.name.setText(SITES.vixen.name);
+    this.bayLabels.get('snowglobe')?.name.setText(SITES.snowglobe.name);
+    this.bayCounts = { player: -1, vixen: -1, snowglobe: -1 };
+    this.playerBannerTitle?.setText(playerName.toUpperCase());
+    for (const fn of this.worldLocaleUpdaters) fn();
+    this.lastCalendarSig = '';
+  }
+
+  resolvePickHelp(act: PickAction): string {
+    const base = (() => {
+      switch (act.kind) {
+        case 'stoke':
+          return String(act.data ?? '').startsWith('hearth_') ? tr('tooltips.hearth') : tr('tooltips.brazier');
+        case 'season': {
+          const d = String(act.data ?? '');
+          if (d === 'sleigh') return tr('tooltips.santaSleigh');
+          if (d === 'calendar') return tr('tooltips.calendar');
+          if (d.startsWith('bay_')) {
+            const sk = d.slice(4) as SiteKey;
+            const nm = sk === 'player' ? this.lastPlayerName || glossary.getWorkshopName() : SITES[sk].name;
+            return tr('tooltips.santaCounter', { name: nm });
+          }
+          return tr('tooltips.calendar');
+        }
+        case 'charts':
+          return act.data === 'marquee' ? tr('tooltips.marquee') : tr('tooltips.office');
+        case 'master':
+          return tr('tooltips.pedestal', { name: glossary.modelName(act.data as ModelKey) });
+        case 'deploy':
+          return tr('tooltips.layoutBoard');
+        case 'research':
+          return act.data === 'jig' ? tr('tooltips.testJig') : tr('tooltips.researchBoard');
+        case 'buy_cutter':
+          return tr('tooltips.addCutter');
+        case 'cutter':
+          return tr('tooltips.cutter');
+        case 'router':
+          return tr('tooltips.router');
+        case 'wrapping':
+          return tr('tooltips.wrapper');
+        case 'build':
+          return tr('tooltips.emptyRoom', { r: Number(act.data ?? 0) + 1 });
+        case 'press':
+          return tr('tooltips.press', { r: Number(act.data ?? 0) + 1 });
+        case 'tile': {
+          const idx = Array.isArray(act.data) ? Number(act.data[1] ?? 0) : 0;
+          return tr('tooltips.tile', { slot: idx + 1 });
+        }
+        case 'tray':
+          return tr('tooltips.tray');
+        case 'disk':
+          return tr('tooltips.disk');
+        case 'inspect':
+          return tr('tooltips.copyDock');
+        case 'customer':
+          return tr('tooltips.customer');
+        default:
+          return act.help;
+      }
+    })();
+    if (act.siteKey === 'vixen' || act.siteKey === 'snowglobe') {
+      return `${SITES[act.siteKey].name} · ${base}`;
+    }
+    return base;
   }
 
   stokeFire(fireId: string): void {
@@ -1849,7 +1995,7 @@ export class NorthPoleWorld {
         }
         if (this.bayCounts[k] !== st.delivered) {
           this.bayCounts[k] = st.delivered;
-          this.bayLabels.get(k)?.count.setText(`${st.delivered} TOYS`);
+          this.bayLabels.get(k)?.count.setText(tr('world.bayToys', { n: fmtNum(st.delivered) }));
           const stack = this.bayStacks.get(k);
           if (stack) {
             while (stack.children.length > 0) stack.remove(stack.children[0]);
@@ -1864,13 +2010,14 @@ export class NorthPoleWorld {
 
       const calTitle =
         season.days_left <= 0
-          ? 'CHRISTMAS MORNING · OVERTIME'
-          : `${Math.ceil(season.days_left)} DAYS UNTIL CHRISTMAS`;
+          ? tr('world.calendarOvertime')
+          : tr('units.daysUntilChristmas', { n: Math.ceil(season.days_left) });
       const sp = season.stats('player').delivered;
       const sv = season.stats('vixen').delivered;
       const ss = season.stats('snowglobe').delivered;
-      const calScore = `YOUR WORKSHOP ${sp}  ·  VIXEN'S MILL ${sv}  ·  SNOWGLOBE WORKS ${ss}`;
-      const calSig = `${calTitle}|${calScore}`;
+      const pDisp = (this.lastPlayerName || glossary.getWorkshopName()).toUpperCase();
+      const calScore = `${pDisp} ${fmtNum(sp)}  ·  ${SITES.vixen.name.toUpperCase()} ${fmtNum(sv)}  ·  ${SITES.snowglobe.name.toUpperCase()} ${fmtNum(ss)}`;
+      const calSig = `${getLanguage()}|${calTitle}|${calScore}`;
       if (calSig !== this.lastCalendarSig) {
         this.lastCalendarSig = calSig;
         this.calendarTitle?.setText(calTitle);

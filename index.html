@@ -13,8 +13,8 @@
     <div id="loading-overlay">
       <div class="loading-card">
         <img src="./assets/icons/hud_trophy.png" alt="" class="loading-crest" />
-        <h1>Santa’s Workshop</h1>
-        <p class="loading-sub">A Little Inference Magic</p>
+        <h1 id="loading-title">Santa’s Workshop</h1>
+        <p id="loading-sub" class="loading-sub">A Little Inference Magic</p>
         <div class="loading-bar-track"><div id="loading-bar-fill"></div></div>
         <div id="loading-status">Warming the presses &amp; sculpting elves…</div>
       </div>
@@ -27,7 +27,7 @@
           <div id="hud-title">YOUR WORKSHOP</div>
           <div id="hud-subtitle">0 delivered · 0 pts</div>
         </div>
-        <div class="pill cash-pill" title="Wish Bucks">
+        <div id="cash-pill" class="pill cash-pill" title="Wish Bucks">
           <img src="./assets/icons/hud_coin.png" alt="" />
           <span id="hud-cash">55</span>
         </div>
@@ -35,10 +35,10 @@
           <button id="btn-nav-toggle" class="vbtn">Map &amp; View ▾</button>
           <div id="nav-dropdown" class="dropdown hidden">
             <button class="dd-btn" data-nav="player">F1 · <span id="nav-player-name">Your Workshop</span></button>
-            <button class="dd-btn" data-nav="vixen">F2 · Vixen’s Mill</button>
-            <button class="dd-btn" data-nav="snowglobe">F3 · Snowglobe Works</button>
-            <button class="dd-btn" data-nav="santa">F4 · Santa’s Sleigh</button>
-            <button class="dd-btn warm" data-nav="overview">HOME · Village Map</button>
+            <button class="dd-btn" data-nav="vixen">F2 · <span id="nav-vixen-name">Vixen’s Mill</span></button>
+            <button class="dd-btn" data-nav="snowglobe">F3 · <span id="nav-snowglobe-name">Snowglobe Works</span></button>
+            <button class="dd-btn" data-nav="santa">F4 · <span id="nav-santa-name">Santa’s Sleigh</span></button>
+            <button class="dd-btn warm" data-nav="overview">HOME · <span id="nav-overview-name">Village Map</span></button>
             <div class="dd-sep"></div>
             <button id="btn-walls" class="dd-btn warm">V · Walls: Cutaway</button>
             <button id="btn-tilt" class="dd-btn warm">T · Tilt: 42°</button>
@@ -46,6 +46,8 @@
             <div class="dd-sep"></div>
             <button id="btn-quality" class="dd-btn">Graphics: Auto</button>
             <button id="btn-fps-cap" class="dd-btn">FPS Limit: Auto</button>
+            <div class="dd-sep"></div>
+            <select id="sel-nav-lang" class="dd-btn dd-select" aria-label="Language"></select>
           </div>
         </div>
       </div>
@@ -63,7 +65,7 @@
       </div>
 
       <div class="hud-right">
-        <div class="pill cal-pill" title="Days remaining until Christmas">
+        <div id="cal-pill" class="pill cal-pill" title="Days remaining until Christmas">
           <img src="./assets/icons/hud_calendar.png" alt="" />
           <span id="hud-days">90d</span>
         </div>

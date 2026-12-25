@@ -2,6 +2,7 @@
  * Three real factories, matched rival orders and a persistent Christmas season.
  * Ported directly from `game/season.py`.
  */
+import { t } from '../i18n';
 import * as L from './layout';
 import { C, Simulation, heapifyEvents, p95, randomU } from './simulation';
 import type { DifficultyKey, SiteKey } from './types';
@@ -9,16 +10,91 @@ import type { DifficultyKey, SiteKey } from './types';
 export const DAY_SECONDS = 60;
 export const SEASON_DAYS = 90;
 
-export const DIFFICULTIES: Record<DifficultyKey, { name: string; rival_rate: number; desc: string }> = {
-  easy: { name: 'Easy', rival_rate: 0.35, desc: 'Relaxed North Pole pace (all architectures win comfortably)' },
-  medium: { name: 'Medium', rival_rate: 0.40, desc: 'Brisk rivals — smart upgrades pull you ahead' },
-  hard: { name: 'Hard', rival_rate: 0.43, desc: 'Relentless rivals — demands Kringle-MoE or tuned endgame builds' },
+export function difficultyName(d: DifficultyKey): string {
+  return t(`difficulties.${d}Name`);
+}
+
+export function difficultyDesc(d: DifficultyKey): string {
+  return t(`difficulties.${d}Desc`);
+}
+
+export function siteName(key: SiteKey): string {
+  return t(`sites.${key}`);
+}
+
+export function siteHead(key: SiteKey): string {
+  const map: Record<SiteKey, string> = {
+    player: 'sites.headHolly',
+    vixen: 'sites.headVixen',
+    snowglobe: 'sites.headFlurry',
+  };
+  return t(map[key]);
+}
+
+export const DIFFICULTIES: Record<DifficultyKey, { readonly name: string; rival_rate: number; readonly desc: string }> = {
+  easy: {
+    get name() {
+      return difficultyName('easy');
+    },
+    rival_rate: 0.35,
+    get desc() {
+      return difficultyDesc('easy');
+    },
+  },
+  medium: {
+    get name() {
+      return difficultyName('medium');
+    },
+    rival_rate: 0.40,
+    get desc() {
+      return difficultyDesc('medium');
+    },
+  },
+  hard: {
+    get name() {
+      return difficultyName('hard');
+    },
+    rival_rate: 0.43,
+    get desc() {
+      return difficultyDesc('hard');
+    },
+  },
 };
 
-export const SITES: Record<SiteKey, { name: string; engine: string; offset: L.Vec3Tuple; color: string; head: string }> = {
-  player: { name: 'Your Workshop', engine: 'Your design', offset: [0, 0, 0], color: 'red', head: 'Holly' },
-  vixen: { name: 'Vixen’s Mill', engine: 'vLLM inspired', offset: [-42, 36, 0], color: 'copper', head: 'Vixen' },
-  snowglobe: { name: 'Snowglobe Works', engine: 'SGLang inspired', offset: [42, 36, 0], color: 'blue', head: 'Flurry' },
+export const SITES: Record<SiteKey, { readonly name: string; engine: string; offset: L.Vec3Tuple; color: string; readonly head: string }> = {
+  player: {
+    get name() {
+      return siteName('player');
+    },
+    engine: 'Your design',
+    offset: [0, 0, 0],
+    color: 'red',
+    get head() {
+      return siteHead('player');
+    },
+  },
+  vixen: {
+    get name() {
+      return siteName('vixen');
+    },
+    engine: 'vLLM inspired',
+    offset: [-42, 36, 0],
+    color: 'copper',
+    get head() {
+      return siteHead('vixen');
+    },
+  },
+  snowglobe: {
+    get name() {
+      return siteName('snowglobe');
+    },
+    engine: 'SGLang inspired',
+    offset: [42, 36, 0],
+    color: 'blue',
+    get head() {
+      return siteHead('snowglobe');
+    },
+  },
 };
 
 export const FEATURES = [

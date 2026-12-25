@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:i18n": "tsx scripts/check-i18n.ts"
   },
   "dependencies": {
     "three": "^0.172.0"

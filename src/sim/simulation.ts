@@ -2,8 +2,10 @@
  * Rendering-independent, deterministic discrete-event inference workshop.
  * Bit-exact TypeScript port of `game/simulation.py`, `game/visitors.py`, and `game/maintenance.py`.
  */
+import { t } from '../i18n';
 import balanceJson from './balance.json';
 import { nextSymbol, randomU } from './blake2b';
+import * as glossary from './glossary';
 import * as L from './layout';
 import {
   prefixTokens,
@@ -395,7 +397,7 @@ export class Simulation {
     }
     this.schedule(10, 'demand', undefined, 3);
     this.schedule(1, 'monitor', undefined, 3);
-    this.say('The first wish is here. The elves take it from here.');
+    this.say(t('sim.firstWish'));
   }
 
   ident(prefix: string): string {
@@ -825,16 +827,16 @@ export class Simulation {
   addGpu(hardware: HardwareKey, initial = false, room?: number | null): number {
     const empty = this.gpus.find((g) => g.status === 'EMPTY')?.id ?? null;
     if (this.gpus.length >= 8 && empty === null) {
-      throw new Error('All eight rooms are already built.');
+      throw new Error(t('sim.errAllBuilt'));
     }
     if (!(hardware in C.hardware)) {
-      throw new Error('Unknown press frame.');
+      throw new Error(t('sim.errUnknownHw'));
     }
     if (room !== undefined && room !== null && (!Number.isInteger(room) || room < 0 || room >= 8)) {
-      throw new Error('Choose a room from 1 to 8.');
+      throw new Error(t('sim.errRoomRange'));
     }
     if (room !== undefined && room !== null && room < this.gpus.length && this.gpus[room].status !== 'EMPTY') {
-      throw new Error('This room already has a press.');
+      throw new Error(t('sim.errRoomOccupied'));
     }
     if (!initial) this.spend(C.hardware[hardware].price);
     const i = room !== undefined && room !== null ? room : empty === null ? this.gpus.length : empty;
@@ -870,7 +872,7 @@ export class Simulation {
     if (!initial) {
       if (this.physical_visits) this.install(g);
       else this.schedule(this.now + 10, 'installed', { group: g.id, arena: g.arena });
-      this.say(`Engineers are building ${C.hardware[hardware].name} in room ${i + 1}.`);
+      this.say(t('sim.buildingPress', { hw: glossary.hwName(hardware), r: i + 1 }));
     }
     return i;
   }
@@ -1968,30 +1970,30 @@ export class Simulation {
 
   spend(bucks: number): void {
     if (this.cash < bucks * 10000) {
-      throw new Error(`Needs ${bucks} Wish Bucks. Your ledger has ${(this.cash / 10000).toFixed(2)}.`);
+      throw new Error(t('sim.errNeedsBucks', { bucks, have: (this.cash / 10000).toFixed(2) }));
     }
     this.cash -= bucks * 10000;
   }
 
   researchReason(feature: string): string | null {
     const r = C.research[feature];
-    if (!r) return 'Unknown works disk.';
+    if (!r) return t('sim.errUnknownDisk');
     if (
       this.researched.includes(feature) ||
       this.research_queue.includes(feature) ||
       (this.research_job && this.research_job.feature === feature)
     ) {
-      return 'Already owned or on the research bench.';
+      return t('sim.errAlreadyOwned');
     }
     if (this.completed < (r.gate ?? 0)) {
-      return `Finish ${r.gate} full sleds first (${this.completed}/${r.gate}).`;
+      return t('sim.errNeedLetters', { gate: r.gate ?? 0, cur: this.completed });
     }
     if (this.gpus.filter((gpu) => gpu.status !== 'EMPTY').length < (r.gpus ?? 0)) {
-      return `Build ${r.gpus} press rooms first.`;
+      return t('sim.errNeedRooms', { n: r.gpus ?? 0 });
     }
-    const missing = r.requires.filter((f) => !this.researched.includes(f)).map((f) => C.research[f].name);
-    if (missing.length > 0) return `First research: ${missing.join(', ')}.`;
-    if (this.cash < r.price * 10000) return `Needs ${r.price} Wish Bucks.`;
+    const missing = r.requires.filter((f) => !this.researched.includes(f)).map((f) => glossary.researchName(f));
+    if (missing.length > 0) return t('sim.errNeedPrereq', { list: missing.join(', ') });
+    if (this.cash < r.price * 10000) return t('sim.errNeedsBucksShort', { bucks: r.price });
     return null;
   }
 
@@ -2000,7 +2002,7 @@ export class Simulation {
     const feature = this.research_queue.shift()!;
     this.research_job = { feature, start: this.now, end: this.now + 20 };
     this.schedule(this.now + 20, 'research_done', { feature });
-    this.say(`Engineers are researching ${C.research[feature].name}.`);
+    this.say(t('sim.researching', { name: glossary.researchName(feature) }));
   }
 
   install(g: GroupRecord, fitScale = 1.0): void {
@@ -2068,23 +2070,23 @@ export class Simulation {
   ): void {
     const feats = features ?? this.researched;
     const exps = Array.from(new Set(experts ?? [])).sort((a, b) => a - b);
-    if (!this.masters.includes(model)) throw new Error('Purchase the master mould first.');
-    if (precision !== 'base' && precision !== 'compact') throw new Error('Unknown master preparation.');
+    if (!this.masters.includes(model)) throw new Error(t('sim.errBuyBlueprint'));
+    if (precision !== 'base' && precision !== 'compact') throw new Error(t('sim.errUnknownDetail'));
     if (precision === 'compact' && model !== 'small' && !feats.includes('compact')) {
-      throw new Error('Research compact mould preparation first.');
+      throw new Error(t('sim.errNeedCompact'));
     }
-    if (members.length > 1 && !feats.includes('tensor')) throw new Error('Research linked presses first.');
+    if (members.length > 1 && !feats.includes('tensor')) throw new Error(t('sim.errNeedTensor'));
     if (role === 'moe_main' || role === 'moe_dual' || role === 'moe_expert') {
-      if (model !== 'large') throw new Error('Expert serving applies only to Kringle-MoE.');
-      if (!feats.includes('experts')) throw new Error('Research Expert serving first.');
-      if (members.length !== 1) throw new Error('Expert-serving presses are assigned one room per role.');
+      if (model !== 'large') throw new Error(t('sim.errOnlyKringle'));
+      if (!feats.includes('experts')) throw new Error(t('sim.errNeedExperts'));
+      if (members.length !== 1) throw new Error(t('sim.errOneRoomPerRole'));
     }
     if (
       members.length === 0 ||
       new Set(members).size !== members.length ||
       members.some((i) => i < 0 || i >= this.gpus.length || this.gpus[i].status === 'EMPTY')
     ) {
-      throw new Error('Choose distinct owned rooms.');
+      throw new Error(t('sim.errDistinctRooms'));
     }
     const T = members.length;
     const b = feats.includes('packing') ? 2 : 1;
@@ -2095,9 +2097,9 @@ export class Simulation {
     }
     const [W, WS] = groupWeightWorkspace(model, precision, role, T, exps, cap);
     if (role === 'moe_expert') {
-      if (exps.length === 0) throw new Error('An expert satellite must carry at least one expert.');
+      if (exps.length === 0) throw new Error(t('sim.errNeedOneSpec'));
       if (W >= cap || WS < 1) {
-        throw new Error(`Will not fit: ${W} expert tiles need room for exchange workspace on ${cap}-slot press.`);
+        throw new Error(t('sim.errSpecNoFit', { w: W, cap }));
       }
       return;
     }
@@ -2109,9 +2111,7 @@ export class Simulation {
     }
     const free = minFree * T;
     if (free < need) {
-      throw new Error(
-        `Will not fit: ${W} master tiles + ${WS} workspace per press, ${free} logical positions left, ${need} needed for a legal order.`,
-      );
+      throw new Error(t('sim.errBlueprintNoFit', { w: W, ws: WS, free, need }));
     }
   }
 
@@ -2147,20 +2147,20 @@ export class Simulation {
 
   command(kind: string, data: Record<string, any> = {}, record = true): void {
     if (this.frozen_configuration) {
-      throw new Error('This reference workshop keeps its installed configuration fixed.');
+      throw new Error(t('sim.errRefFrozen'));
     }
     this.invalidateRender();
     if (kind === 'buy_gpu') {
       this.addGpu(data.hardware, false, data.room);
     } else if (kind === 'tokenizer') {
-      if (this.tokenizers.length >= 3) throw new Error('All three cutter sockets are filled.');
+      if (this.tokenizers.length >= 3) throw new Error(t('sim.errCuttersFull'));
       this.spend(45);
       this.tokenizers.push({ id: this.tokenizers.length, free_at: this.now });
     } else if (kind === 'master') {
       const model: ModelKey = data.model;
       const m = C.models[model];
-      if (this.masters.includes(model)) throw new Error('This master mould is already yours.');
-      if (this.completed < m.gate) throw new Error(`Finish ${m.gate} full sleds first.`);
+      if (this.masters.includes(model)) throw new Error(t('sim.errBlueprintOwned'));
+      if (this.completed < m.gate) throw new Error(t('sim.errNeedLetters', { gate: m.gate, cur: this.completed }));
       this.spend(m.price);
       this.masters.push(model);
     } else if (kind === 'research') {
@@ -2173,12 +2173,12 @@ export class Simulation {
       if ('manual' in data) this.manual_rollout = Boolean(data.manual);
       if ('strategy' in data) {
         if (data.strategy !== 'fleet' && data.strategy !== 'rolling' && data.strategy !== 'canary') {
-          throw new Error('Unknown rollout strategy.');
+          throw new Error(t('sim.errUnknownStrategy'));
         }
         this.rollout_strategy = data.strategy;
       }
     } else if (kind === 'start_rollout') {
-      if (this.rollout) throw new Error('Wait for the current rollout to finish.');
+      if (this.rollout) throw new Error(t('sim.errWaitRollout'));
       const feature: string | undefined = data.feature ?? this.pending_rollouts[0];
       const isStraggler = Boolean(
         feature &&
@@ -2188,24 +2188,24 @@ export class Simulation {
           Object.values(this.groups).some((g) => !g.features.includes(feature)),
       );
       if (!feature || (!this.pending_rollouts.includes(feature) && !isStraggler)) {
-        throw new Error('No works disk is awaiting rollout.');
+        throw new Error(t('sim.errNoPendingDisk'));
       }
       const strategy: RolloutStrategy = data.strategy ?? this.rollout_strategy;
       if (strategy !== 'fleet' && strategy !== 'rolling' && strategy !== 'canary') {
-        throw new Error('Unknown rollout strategy.');
+        throw new Error(t('sim.errUnknownStrategy'));
       }
       const units = this.rolloutUnits();
       if (strategy === 'canary' && units.length < 2) {
-        throw new Error('Canary requires at least two independent working units so customers stay served.');
+        throw new Error(t('sim.errCanaryNeedsTwo'));
       }
       this.beginRollout(feature, strategy, data.canary_unit);
     } else if (kind === 'router') {
       const policy: RouterPolicy = data.policy;
       if (policy !== 'round' && policy !== 'least' && policy !== 'affinity') {
-        throw new Error('Unknown dispatch cassette.');
+        throw new Error(t('sim.errUnknownCassette'));
       }
       if (policy !== 'round' && !this.researched.includes(policy)) {
-        throw new Error('Research this cassette first.');
+        throw new Error(t('sim.errNeedCassette'));
       }
       this.router = policy;
       this.router_ready = this.now + 1;
@@ -2222,21 +2222,21 @@ export class Simulation {
         const val = s[key];
         const minV = key === 'mixed_budget' ? 0 : 1;
         if (typeof val !== 'number' || !Number.isInteger(val) || val < minV || val > 64) {
-          throw new Error('Use whole-number settings from 1 to 64; mixed feeding may be zero.');
+          throw new Error(t('sim.errWholeSettings'));
         }
       }
-      if (s.B > 1 && !g.features.includes('tray')) throw new Error('Fit an adjustable tray first.');
+      if (s.B > 1 && !g.features.includes('tray')) throw new Error(t('sim.errFitTray'));
       if (s.mode === 'CONTINUOUS' && !g.features.includes('continuous')) {
-        throw new Error('Fit replenishing-tray research first.');
+        throw new Error(t('sim.errFitCont'));
       }
       if (s.reservation === 'ELASTIC' && !g.features.includes('paging')) {
-        throw new Error('Fit indexed addressing first.');
+        throw new Error(t('sim.errFitPaging'));
       }
       if (
         (s.mode !== 'STATIC' && s.mode !== 'CONTINUOUS') ||
         (s.reservation !== 'BOUNDED' && s.reservation !== 'ELASTIC')
       ) {
-        throw new Error('Unknown tray or reservation mode.');
+        throw new Error(t('sim.errUnknownMode'));
       }
       s.decode_limit = Math.min(s.decode_limit, s.B);
       g.settings = s;
@@ -2247,9 +2247,9 @@ export class Simulation {
       const g = this.groups[gpu.group];
       const hardware: HardwareKey = data.hardware;
       const inActiveRollout = Boolean(this.rollout && this.rollout.active_gids.includes(g.id));
-      if (inActiveRollout || !this.ready(g)) throw new Error('Wait for this press to finish installing or repairing.');
+      if (inActiveRollout || !this.ready(g)) throw new Error(t('sim.errPressBusy'));
       const cost = C.hardware[hardware].price - C.hardware[gpu.hardware].price;
-      if (cost <= 0) throw new Error('Choose a higher press tier.');
+      if (cost <= 0) throw new Error(t('sim.errHigherTier'));
       this.validate(g.members, g.model, g.precision, g.role, g.features, { [gpu.id]: hardware }, g.experts);
       this.spend(cost);
       this.install(g);
@@ -2261,14 +2261,14 @@ export class Simulation {
       const g = this.groups[gpu.group];
       const inActiveRollout = Boolean(this.rollout && g && this.rollout.active_gids.includes(g.id));
       if (!g || !this.ready(g) || inActiveRollout) {
-        throw new Error('Wait for this press to finish installing or repairing.');
+        throw new Error(t('sim.errPressBusy'));
       }
       if (g.role !== 'whole') {
-        throw new Error('First use the assignment panel to return the complete pool to independent presses.');
+        throw new Error(t('sim.errReturnIndependent'));
       }
-      if (g.members.length > 1) throw new Error('First separate this linked line on the assignment panel.');
+      if (g.members.length > 1) throw new Error(t('sim.errSeparateLine'));
       if (!Object.values(this.groups).some((q) => q.id !== g.id && q.accepting && this.ready(q))) {
-        throw new Error('Keep one other working line so the workshop can still earn.');
+        throw new Error(t('sim.errKeepOneLine'));
       }
       if (this.rollout) {
         this.rollout.remaining_waves = this.rollout.remaining_waves.map((w) => w.filter((x) => x !== g.id));
@@ -2277,7 +2277,7 @@ export class Simulation {
       delete this.groups[g.id];
       gpu.status = 'EMPTY';
       gpu.generation += 1;
-      this.say(`Press ${gpu.id + 1} removed. Its room socket is available. There is no resale payment.`);
+      this.say(t('sim.pressRemoved', { r: gpu.id + 1 }));
     } else if (kind === 'deploy') {
       this.deploy(
         data.members,
@@ -2288,7 +2288,7 @@ export class Simulation {
         data.extra_experts ?? null,
       );
     } else {
-      throw new Error('Unknown workshop command.');
+      throw new Error(t('sim.errUnknownCmd'));
     }
     if (record) {
       this.commands.push({ at: this.now, kind, data: deepClone(data) });
@@ -2320,13 +2320,13 @@ export class Simulation {
     const ids = Array.from(new Set(members)).sort((a, b) => a - b);
     const extra = extraExperts ? extraExperts.slice() : [];
     if (ids.length === 0 || ids.some((i) => i < 0 || i >= this.gpus.length || this.gpus[i].status === 'EMPTY')) {
-      throw new Error('Select owned rooms on the assignment board.');
+      throw new Error(t('sim.errSelectRooms'));
     }
     if (!['replicas', 'tensor', 'pd', 'moe_sat', 'moe_dual'].includes(mode)) {
-      throw new Error('Unknown line arrangement.');
+      throw new Error(t('sim.errUnknownLayout'));
     }
     if (mode === 'tensor' && ids.length < 2) {
-      throw new Error('A linked line needs at least two physical presses.');
+      throw new Error(t('sim.errLinkedNeedsTwo'));
     }
     const involved = new Set(ids.map((i) => this.gpus[i].group));
     if (
@@ -2337,18 +2337,18 @@ export class Simulation {
           this.rollout!.remaining_waves.some((w) => w.includes(gid)),
       )
     ) {
-      throw new Error('Wait for the works-disk rollout on these rooms.');
+      throw new Error(t('sim.errWaitDiskRollout'));
     }
     for (const gid of Array.from(involved).sort(cmpStr)) {
       const g = this.groups[gid];
-      if (!this.ready(g)) throw new Error('Wait for installation or repair to finish.');
-      if (g.members.some((i) => !ids.includes(i))) throw new Error('Select all members of a linked line.');
+      if (!this.ready(g)) throw new Error(t('sim.errPressBusy'));
+      if (g.members.some((i) => !ids.includes(i))) throw new Error(t('sim.errSelectAllLinked'));
     }
     const idSet = new Set(ids);
     for (const g of Object.values(this.groups)) {
       if ((g.role === 'prefill' || g.role === 'decode') && !g.members.every((i) => idSet.has(i))) {
         if (Array.from(involved).some((gid) => this.groups[gid].role === 'prefill' || this.groups[gid].role === 'decode')) {
-          throw new Error('Select the complete preparation-and-making pool.');
+          throw new Error(t('sim.errSelectWholePool'));
         }
       }
       if (
@@ -2356,26 +2356,26 @@ export class Simulation {
         Array.from(involved).some((gid) => this.groups[gid].moe_unit === g.moe_unit) &&
         !g.members.every((i) => idSet.has(i))
       ) {
-        throw new Error('Select all rooms in the existing expert-serving unit.');
+        throw new Error(t('sim.errSelectAllSpec'));
       }
     }
     if (mode === 'pd' && (!this.researched.includes('pd') || ids.length < 2)) {
-      throw new Error('Research preparation & making, then select at least two presses.');
+      throw new Error(t('sim.errPdNeedsTwo'));
     }
     if (mode === 'moe_sat' || mode === 'moe_dual') {
-      if (model !== 'large') throw new Error('Distributed experts require the Kringle-MoE master mould.');
-      if (!this.researched.includes('experts')) throw new Error('Research Expert serving first.');
+      if (model !== 'large') throw new Error(t('sim.errSpecNeedsKringle'));
+      if (!this.researched.includes('experts')) throw new Error(t('sim.errNeedExperts'));
       if (mode === 'moe_sat' && ids.length < 3) {
-        throw new Error('Main + satellite experts need at least 3 presses (1 main + 2 expert rooms).');
+        throw new Error(t('sim.errSatNeedsThree'));
       }
       if (mode === 'moe_dual' && ids.length < 4) {
-        throw new Error('Dual-role experts need at least 4 presses (one expert per room).');
+        throw new Error(t('sim.errDualNeedsFour'));
       }
       if (extra.length > 0 && !this.researched.includes('redundant')) {
-        throw new Error('Research Redundant experts before adding extra copies.');
+        throw new Error(t('sim.errNeedRedundant'));
       }
       if (mode === 'moe_dual' && ids.length > 4 && !this.researched.includes('redundant')) {
-        throw new Error('More than 4 dual-role presses duplicate experts — research Redundant experts first.');
+        throw new Error(t('sim.errDualOverFour'));
       }
       const plan: Array<[number[], GroupRole, number[]]> = [];
       if (mode === 'moe_sat') {
@@ -2431,7 +2431,7 @@ export class Simulation {
               }
             }
           }
-          if (!placed) throw new Error(`No satellite press has room for an extra copy of expert ${eid + 1}.`);
+          if (!placed) throw new Error(t('sim.errNoRoomForCopy', { sym: glossary.symbolName(eid) }));
         }
       } else {
         for (let idx = 0; idx < ids.length; idx++) plan.push([[ids[idx]], 'moe_dual', [idx % 4]]);
@@ -2457,7 +2457,7 @@ export class Simulation {
               }
             }
           }
-          if (!placed) throw new Error(`No dual-role press has room for an extra copy of expert ${eid + 1}.`);
+          if (!placed) throw new Error(t('sim.errNoRoomForCopy', { sym: glossary.symbolName(eid) }));
         }
       }
       const covered = new Set<number>();
@@ -2469,16 +2469,16 @@ export class Simulation {
           counts[e] += 1;
         }
       }
-      if (covered.size !== 4) throw new Error('All four Kringle experts must be placed in the unit.');
+      if (covered.size !== 4) throw new Error(t('sim.errAllFourSpecs'));
       if (counts.some((c) => c > 1) && !this.researched.includes('redundant')) {
-        throw new Error('Research Redundant experts before placing duplicate copies.');
+        throw new Error(t('sim.errNeedRedundant'));
       }
       this._rejectNoopDeploy(involved, model, precision, plan);
       return plan;
     }
     const split = prefillCount === null ? Math.max(1, ids.length - 1) : prefillCount;
     if (mode === 'pd' && (!Number.isInteger(split) || split < 1 || split >= ids.length)) {
-      throw new Error('The pool needs at least one press in each phase.');
+      throw new Error(t('sim.errNeedBothPhases'));
     }
     const assignments = mode === 'tensor' ? [ids] : ids.map((i) => [i]);
     const roles: GroupRole[] =
@@ -2515,7 +2515,7 @@ export class Simulation {
       currentSig.every((v, i) => v === targetSig[i]) &&
       units.size <= 1
     ) {
-      throw new Error('Selected rooms already run this exact mould and arrangement.');
+      throw new Error(t('sim.errAlreadySame'));
     }
   }
 
@@ -2540,7 +2540,7 @@ export class Simulation {
       const g = this.makeGroup(a, model, precision, r, undefined, ex, unitId);
       this.install(g);
     }
-    this.say('Engineers are fitting the complete selected arrangement.');
+    this.say(t('sim.fittingLayout'));
   }
 
   applyFeatureToGroup(g: GroupRecord, feature: string, build: string, fitScale = 1.0): void {
@@ -2565,7 +2565,7 @@ export class Simulation {
     this.rebuilding_rollouts = this.rebuilding_rollouts.filter((f) => f !== feature);
     const missingGids = Object.keys(this.groups).filter((gid) => !this.groups[gid].features.includes(feature));
     if (missingGids.length === 0) {
-      this.say(`${C.research[feature].name} is already active across all presses!`, 'research');
+      this.say(t('sim.alreadyActive', { name: glossary.researchName(feature) }), 'research');
       this.startResearch();
       return;
     }
@@ -2625,11 +2625,11 @@ export class Simulation {
     this.rollout.end = maxEnd;
     this.schedule(maxEnd, 'build_startup', { build }, 0);
     const labelMap: Record<RolloutStrategy, string> = {
-      fleet: 'fleet-wide',
-      rolling: 'rolling wave',
-      canary: 'canary unit',
+      fleet: t('research.stratFleet'),
+      rolling: t('research.stratRolling'),
+      canary: t('research.stratCanary'),
     };
-    this.say(`Rolling out ${C.research[feature].name} (${labelMap[strat]}).`, 'research');
+    this.say(t('sim.rollingOut', { name: glossary.researchName(feature), strategy: labelMap[strat] }), 'research');
   }
 
   advanceRolloutWave(r: RolloutRecord): void {
@@ -2678,7 +2678,7 @@ export class Simulation {
     this.rebuilding_rollouts = this.rebuilding_rollouts.filter((f) => f !== r.feature);
     this.rollout = null;
     this.metrics.rollouts_succeeded = (this.metrics.rollouts_succeeded ?? 0) + 1;
-    this.say(`${C.research[r.feature].name} verified and active across all presses!`, 'research');
+    this.say(t('sim.rolloutVerified', { name: glossary.researchName(r.feature) }), 'research');
     this.startResearch();
   }
 
@@ -2780,7 +2780,7 @@ export class Simulation {
         for (const g of gifts) avgQ += C.multipliers[g.quality] / C.multipliers[3];
         this.addOutcome(true, avgQ / gifts.length);
         if (C.demand.gates.slice(1).includes(this.completed)) {
-          this.say(`${this.completed} complete sleds! A new chapter is open.`, 'milestone');
+          this.say(t('sim.milestoneLetters', { n: this.completed }), 'milestone');
         }
         if (
           this.gpus.length === 8 &&
@@ -2789,7 +2789,7 @@ export class Simulation {
           !this.won
         ) {
           this.won = true;
-          this.say('Eight healthy rooms built! Keep pushing to beat Vixen & Snowglobe by Christmas.', 'milestone');
+          this.say(t('sim.milestoneEight'), 'milestone');
         }
       } else if (!d.success) {
         o.status = 'FAILED';
@@ -2818,11 +2818,11 @@ export class Simulation {
         for (const g of Object.values(this.groups)) {
           if (!g.features.includes(feat)) g.features.push(feat);
         }
-        this.say(`${C.research[feat].name} unlocked! Ready to use — zero press downtime.`, 'research');
+        this.say(t('sim.planUnlocked', { name: glossary.researchName(feat) }), 'research');
         this.startResearch();
       } else if (this.manual_rollout && this.rolloutUnits().length >= 2) {
         this.pending_rollouts.push(feat);
-        this.say(`${C.research[feat].name} disk ready on test jig — choose Canary, Rolling, or Fleet rollout!`, 'rollout');
+        this.say(t('sim.diskReady', { name: glossary.researchName(feat) }), 'rollout');
         this.startResearch();
       } else {
         this.beginRollout(feat);
@@ -2849,18 +2849,15 @@ export class Simulation {
         r.stage = 'soaking';
         r.probe_id = pid;
         r.end = this.now + soakDur;
-        this.say(`Canary probe running on room ${probe.gpu + 1} (${soakDur.toFixed(0)}s soak)…`, 'research');
+        this.say(t('sim.canaryRunning', { r: probe.gpu + 1, s: soakDur.toFixed(0) }), 'research');
         this.schedule(this.now + soakDur, 'canary_soak_done', { build: r.build, probe: pid }, 0);
       } else if (r.buggy) {
         if (r.strategy === 'rolling') {
           this.metrics.rollouts_rolling_caught = (this.metrics.rollouts_rolling_caught ?? 0) + 1;
-          this.say(
-            `Rolling wave caught a faulty ${C.research[r.feature].name} disk! Other presses stayed online. Rebuilding.`,
-            'fault',
-          );
+          this.say(t('sim.rollingCaught', { name: glossary.researchName(r.feature) }), 'fault');
         } else {
           this.metrics.rollouts_fleet_failed = (this.metrics.rollouts_fleet_failed ?? 0) + 1;
-          this.say('The works disk failed startup across all presses! Engineers are restoring the stable version.', 'fault');
+          this.say(t('sim.fleetFault'), 'fault');
         }
         let rbEnd = this.now + 10;
         let hasActive = false;
@@ -2895,9 +2892,8 @@ export class Simulation {
           probe.failed_at = this.now;
         }
         this.metrics.rollouts_canary_caught = (this.metrics.rollouts_canary_caught ?? 0) + 1;
-        const roomStr = probe ? ` on room ${probe.gpu + 1}` : '';
         this.say(
-          `Canary probe caught a faulty ${C.research[r.feature].name} disk${roomStr}! Other presses stayed online. Rebuilding.`,
+          t('sim.canaryCaught', { name: glossary.researchName(r.feature), r: probe ? probe.gpu + 1 : '?' }),
           'fault',
         );
         let rbEnd = this.now + 10;
@@ -2918,7 +2914,7 @@ export class Simulation {
       } else {
         if (probe) probe.status = 'PASSED';
         this.latest_build = r.build;
-        this.say(`Canary passed! Promoting ${C.research[r.feature].name} across remaining presses.`, 'research');
+        this.say(t('sim.canaryPassed', { name: glossary.researchName(r.feature) }), 'research');
         this.advanceRolloutWave(r);
       }
     } else if (kind === 'rollout_wave') {
@@ -2938,7 +2934,7 @@ export class Simulation {
       } else if (this.manual_rollout && this.rolloutUnits().length >= 2) {
         this.rebuilding_rollouts = this.rebuilding_rollouts.filter((f) => f !== d.feature);
         if (!this.pending_rollouts.includes(d.feature)) this.pending_rollouts.push(d.feature);
-        this.say(`Rebuilt ${C.research[d.feature].name} disk is ready to roll out!`, 'rollout');
+        this.say(t('sim.diskRebuilt', { name: glossary.researchName(d.feature) }), 'rollout');
       } else {
         this.rebuilding_rollouts = this.rebuilding_rollouts.filter((f) => f !== d.feature);
         this.beginRollout(d.feature, d.strategy);
@@ -2993,7 +2989,7 @@ export class Simulation {
         maxEnd = Math.max(maxEnd, gpu.install_end);
       }
       this.schedule(maxEnd, 'installed', { group: g.id, arena: g.arena });
-      this.say('An engineer is repairing the stopped clutch.', 'fault');
+      this.say(t('sim.repairingClutch'), 'fault');
     } else if (kind === 'demand') {
       if (this.physical_visits) {
         const ts = this.tune_state;
@@ -3189,60 +3185,66 @@ export class Simulation {
     const queueDepth = this.pending.length;
 
     if (prev.reservation !== next.reservation) {
-      const whyCozy = next.reservation === 'BOUNDED' ? 'slot pressure on this press' : 'free slots available';
-      const whyTech = next.reservation === 'BOUNDED' ? 'local KV pressure' : 'KV headroom clear';
-      cozyDiffs.push(
-        `${prev.reservation === 'ELASTIC' ? 'Smart Paging' : 'Reserved Slots'}→${next.reservation === 'ELASTIC' ? 'Smart Paging' : 'Reserved Slots'} (${whyCozy})`,
-      );
-      techDiffs.push(`${prev.reservation}→${next.reservation} (${whyTech})`);
+      const whyCozy = next.reservation === 'BOUNDED' ? t('sim.autoSlotPressure') : t('sim.autoFreeSlots');
+      const whyTech = next.reservation === 'BOUNDED' ? t('sim.autoSlotPressureTech') : t('sim.autoFreeSlotsTech');
+      const prevCozy = prev.reservation === 'ELASTIC' ? t('press.slotElastic') : t('press.slotBounded');
+      const nextCozy = next.reservation === 'ELASTIC' ? t('press.slotElastic') : t('press.slotBounded');
+      const prevTech = prev.reservation === 'ELASTIC' ? t('press.slotElasticTech') : t('press.slotBoundedTech');
+      const nextTech = next.reservation === 'ELASTIC' ? t('press.slotElasticTech') : t('press.slotBoundedTech');
+      cozyDiffs.push(`${prevCozy}→${nextCozy} (${whyCozy})`);
+      techDiffs.push(`${prevTech}→${nextTech} (${whyTech})`);
     }
     if (prev.B !== next.B) {
       const whyCozy =
         next.B < prev.B
           ? pressure > 0
-            ? 'local slot pressure'
-            : 'lighter queue'
-          : 'free slots & busy queue';
+            ? t('sim.autoSlotPressure')
+            : t('sim.autoLighterQueue')
+          : t('sim.autoBusyQueue');
       const whyTech =
         next.B < prev.B
           ? pressure > 0
-            ? 'local KV pressure'
-            : 'low queue depth'
-          : 'KV headroom & queue';
-      cozyDiffs.push(`Tray ${prev.B}→${next.B} (${whyCozy})`);
-      techDiffs.push(`B ${prev.B}→${next.B} (${whyTech})`);
+            ? t('sim.autoSlotPressureTech')
+            : t('sim.autoLighterQueueTech')
+          : t('sim.autoBusyQueueTech');
+      cozyDiffs.push(t('sim.autoTrayChange', { a: prev.B, b: next.B, why: whyCozy }));
+      techDiffs.push(t('sim.autoTrayChangeTech', { a: prev.B, b: next.B, why: whyTech }));
     }
     if (prev.decode_limit !== next.decode_limit && next.decode_limit !== next.B) {
-      const whyCozy = next.decode_limit < prev.decode_limit ? 'keeping toy pace smooth' : 'steady toy pace';
-      const whyTech = next.decode_limit < prev.decode_limit ? 'high TPOT' : 'TPOT headroom';
-      cozyDiffs.push(`Making batch ${prev.decode_limit}→${next.decode_limit} (${whyCozy})`);
-      techDiffs.push(`decode_cap ${prev.decode_limit}→${next.decode_limit} (${whyTech})`);
+      const whyCozy = next.decode_limit < prev.decode_limit ? t('sim.autoSmoothPace') : t('sim.autoSteadyPace');
+      const whyTech = next.decode_limit < prev.decode_limit ? t('sim.autoSmoothPaceTech') : t('sim.autoSteadyPaceTech');
+      cozyDiffs.push(t('sim.autoCraftChange', { a: prev.decode_limit, b: next.decode_limit, why: whyCozy }));
+      techDiffs.push(t('sim.autoCraftChangeTech', { a: prev.decode_limit, b: next.decode_limit, why: whyTech }));
     }
     if (prev.mixed_budget !== next.mixed_budget) {
       const whyCozy =
         next.mixed_budget < prev.mixed_budget
           ? gap95 !== null && gap95 > 5.0
-            ? 'smoothing toy pace'
-            : 'calm queue'
+            ? t('sim.autoSmoothPace')
+            : t('sim.autoCalmQueue')
           : this.is_storm || queueDepth >= 5
-            ? 'letter rush backlog'
-            : 'busy queue';
+            ? t('sim.autoRushBacklog')
+            : t('sim.autoBusy');
       const whyTech =
         next.mixed_budget < prev.mixed_budget
           ? gap95 !== null && gap95 > 5.0
-            ? 'protecting TPOT'
-            : 'low queue'
+            ? t('sim.autoSmoothPaceTech')
+            : t('sim.autoCalmQueueTech')
           : this.is_storm || queueDepth >= 5
-            ? 'storm backlog'
-            : 'queue depth';
-      cozyDiffs.push(`Prep chunk ${prev.mixed_budget}→${next.mixed_budget} (${whyCozy})`);
-      techDiffs.push(`chunk ${prev.mixed_budget}→${next.mixed_budget} (${whyTech})`);
+            ? t('sim.autoRushBacklogTech')
+            : t('sim.autoBusyTech');
+      cozyDiffs.push(t('sim.autoPrepChange', { a: prev.mixed_budget, b: next.mixed_budget, why: whyCozy }));
+      techDiffs.push(t('sim.autoPrepChangeTech', { a: prev.mixed_budget, b: next.mixed_budget, why: whyTech }));
     }
     if (cozyDiffs.length > 0) {
-      g.tune_note = `Auto-tuned: ${cozyDiffs.join(' · ')}`;
-      g.tune_note_tech = `Auto-tuned: ${techDiffs.join(' · ')}`;
-      const roomLabel = g.members.length === 1 ? `Room ${g.members[0] + 1}` : `Rooms ${g.members.map((m) => m + 1).join('+')}`;
-      this.say(`${roomLabel} ${g.tune_note}`, 'info');
+      g.tune_note = t('sim.autoTuned', { diffs: cozyDiffs.join(' · ') });
+      g.tune_note_tech = t('sim.autoTuned', { diffs: techDiffs.join(' · ') });
+      const roomLabel =
+        g.members.length === 1
+          ? t('sim.roomSingle', { r: g.members[0] + 1 })
+          : t('sim.roomMulti', { list: g.members.map((m) => m + 1).join('+') });
+      const activeNote = glossary.isTechnical() ? g.tune_note_tech : g.tune_note;
+      this.say(`${roomLabel} ${activeNote}`, 'info');
     }
   }
 
@@ -3710,7 +3712,7 @@ export class Simulation {
   static load(text: string): Simulation {
     const data = JSON.parse(text);
     if (data.version !== Simulation.VERSION) {
-      throw new Error('This save uses a different balance/schema version.');
+      throw new Error(t('sim.errSaveVersion'));
     }
     const obj = Object.create(Simulation.prototype) as Simulation;
     Object.assign(obj, data);

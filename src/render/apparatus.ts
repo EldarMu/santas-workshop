@@ -4,6 +4,8 @@
  * so an 8-press workshop renders full dynamic KV-cache cabinets in ~32 draw calls!
  */
 import * as THREE from 'three';
+import { t } from '../i18n';
+import * as glossary from '../sim/glossary';
 import { C, groupWeightWorkspace, moeSizes, type Simulation } from '../sim/simulation';
 import type { GpuRecord, HardwareKey } from '../sim/types';
 import {
@@ -190,6 +192,7 @@ export class Press {
   private beaconMode: string | null = null;
   private stripsGroup: THREE.Group;
   private stripSig = '';
+  private nameplate: { setText: (s: string) => void };
   private f: Factory;
   private slotTarget = 0;
   private lastTime: number | null = null;
@@ -306,8 +309,7 @@ export class Press {
     mergeStaticGroup(frame);
 
     // Hardware nameplate text sitting crisply in front of the dark enamel nameplate backing
-    const titleStr = this.hardware === 'A100' ? 'S N O W F L A K E' : C.hardware[this.hardware].name.toUpperCase();
-    f.textPlane(this.root, titleStr, [0, 0.112, this.top - 0.015], 3.32, 0.19, 'cream', null, 58);
+    this.nameplate = f.textPlane(this.root, glossary.hwName(this.hardware).toUpperCase(), [0, 0.112, this.top - 0.015], 3.32, 0.19, 'cream', null, 58);
 
     // GPU-Instanced Cabinet Slots matching game/apparatus.py 1:1!
     // Beveled ceramic tiles, properly hinged latches & safety catches, subtle warm heat glow,
@@ -1035,6 +1037,10 @@ export class Press {
     this.inHatch.update(t, hasIn ? 1 : 0);
     this.outHatch.update(t, hasOut ? 1 : 0);
   }
+
+  refreshLocale(): void {
+    this.nameplate.setText(glossary.hwName(this.hardware).toUpperCase());
+  }
 }
 
 export class Cutter {
@@ -1045,6 +1051,7 @@ export class Cutter {
   private head: THREE.Mesh;
   private letter: THREE.Mesh;
   private wishes: THREE.Object3D[] = [];
+  private nameplate: { setText: (s: string) => void };
 
   constructor(
     f: Factory,
@@ -1077,7 +1084,7 @@ export class Cutter {
       this.rollers.push(r);
     }
     this.head = f.box(this.root, [0, 0.01, 0.92], [0.48, 0.51, 0.09], 'iron', { tex: 'iron', metal: true });
-    f.textPlane(this.root, `LETTER CUTTER ${index + 1}`, [0, -0.355, 1.13], 1.05, 0.13, 'cream', null, 34);
+    this.nameplate = f.textPlane(this.root, t('world.cutterPlaque', { n: index + 1 }), [0, -0.355, 1.13], 1.05, 0.13, 'cream', null, 34);
     this.letter = f.box(this.root, [0, 0, 0.68], [0.50, 0.30, 0.015], 'paper', { castShadow: false });
     this.letter.visible = false;
     const cols = ['gold', 'pine', 'copper', 'red'] as const;
@@ -1088,6 +1095,10 @@ export class Cutter {
       this.wishes.push(w);
     }
     onPick(this.root, 'cutter', index, 'Letter cutter and installation socket', [0, 0, 0.6, 0.75, 0.6, 0.6]);
+  }
+
+  refreshLocale(): void {
+    this.nameplate.setText(t('world.cutterPlaque', { n: this.index + 1 }));
   }
 
   update(sim: Simulation): void {

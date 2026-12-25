@@ -1,0 +1,201 @@
+{
+  "$comment": "Machine-readable v2.0 Semantic-Family Termbase for scripts/check-i18n.ts. Locks root stems (inflection-aware) and bans retired drift synonyms in Cozy Mode.",
+  "verbatimModels": ["Elf-GPT", "Rudolph-70B", "Kringle-MoE"],
+  "languages": {
+    "en": {
+      "label": "English",
+      "bannedCozyPatterns": [
+        "\\bmoulds?\\b",
+        "\\bmolds?\\b",
+        "\\bworks[ -]disks?\\b",
+        "\\bsafe disc\\b",
+        "\\bfull sleds?\\b",
+        "\\bcomplete sleds?\\b",
+        "\\bpartial sleds?\\b",
+        "\\bserving topology\\b"
+      ],
+      "conceptStems": {
+        "blueprint": ["blueprint"],
+        "slot": ["slot"],
+        "disk": ["setup disk", "disk"],
+        "letter": ["wish letter", "letter"],
+        "craft": ["craft"],
+        "prep": ["prep"]
+      }
+    },
+    "zh-CN": {
+      "label": "简体中文",
+      "scriptRegex": "[\\u4e00-\\u9fff]",
+      "bannedCozyPatterns": [
+        "模具",
+        "槽位",
+        "陶瓷砖",
+        "交流柜格",
+        "雪球工坊",
+        "维克森风车厂",
+        "分批滚装",
+        "双倍压印",
+        "来信暴风雪",
+        "精灵-GPT",
+        "鲁道夫-70B",
+        "克林格-MoE"
+      ],
+      "conceptStems": {
+        "blueprint": ["蓝图"],
+        "slot": ["柜格"],
+        "disk": ["配置盘"],
+        "letter": ["心愿信"],
+        "craft": ["制作"],
+        "prep": ["备料"],
+        "fir": ["冷杉"]
+      }
+    },
+    "ja": {
+      "label": "日本語",
+      "scriptRegex": "[\\u3040-\\u30ff\\u4e00-\\u9fff]",
+      "bannedCozyPatterns": [
+        "金型",
+        "玩具",
+        "(?<!お)願いの手紙",
+        "保存済み冒頭",
+        "二重詰めスロット",
+        "ヴィクセン風車工場",
+        "エルフ-GPT",
+        "ルドルフ-70B",
+        "クリングル-MoE"
+      ],
+      "conceptStems": {
+        "blueprint": ["設計図"],
+        "slot": ["スロット"],
+        "disk": ["設定ディスク", "ディスク"],
+        "letter": ["お願いの手紙", "手紙"],
+        "craft": ["製作"],
+        "prep": ["下準備"],
+        "toy": ["おもちゃ"]
+      }
+    },
+    "ko": {
+      "label": "한국어",
+      "scriptRegex": "[\\uac00-\\ud7af]",
+      "bannedCozyPatterns": [
+        "금형",
+        "위시벅",
+        "빅슨 풍차공장",
+        "이중 압축",
+        "엘프-GPT",
+        "루돌프-70B",
+        "크링글-MoE"
+      ],
+      "conceptStems": {
+        "blueprint": ["설계도"],
+        "slot": ["슬롯"],
+        "disk": ["설정 디스크", "디스크"],
+        "letter": ["소원 편지", "편지"],
+        "craft": ["제작"],
+        "prep": ["준비"],
+        "bucks": ["소원 코인", "코인"]
+      }
+    },
+    "ru": {
+      "label": "Русский",
+      "scriptRegex": "[\\u0400-\\u04ff]",
+      "bannedCozyPatterns": [
+        "\\bслот",
+        "плитк",
+        "двойные ячейки",
+        "\\bель\\b",
+        "Эльф-GPT",
+        "Рудольф-70B",
+        "Крингл-MoE"
+      ],
+      "conceptStems": {
+        "blueprint": ["чертёж", "чертеж"],
+        "slot": ["ячейк", "ячеек"],
+        "disk": ["установочн\\S* диск", "диск"],
+        "letter": ["письм", "писем"],
+        "craft": ["сборк", "собира"],
+        "prep": ["подготов"],
+        "fir": ["пихт"]
+      }
+    },
+    "es": {
+      "label": "Español",
+      "bannedCozyPatterns": [
+        "\\branuras?\\b",
+        "\\bgabinetes?\\b",
+        "\\bmoldes?\\b",
+        "tormenta de cartas",
+        "\\bflota\\b",
+        "Elfo-GPT",
+        "Rodolfo-70B"
+      ],
+      "conceptStems": {
+        "blueprint": ["plano"],
+        "slot": ["casill"],
+        "disk": ["disco de ajuste", "disco"],
+        "letter": ["carta"],
+        "craft": ["fabric"],
+        "prep": ["prepar"]
+      }
+    },
+    "pt-BR": {
+      "label": "Português",
+      "bannedCozyPatterns": [
+        "\\bplantas?\\b",
+        "\\bgabinetes?\\b",
+        "(?<!· |Pressione )\\bespaços?\\b(?! [Pp]ausar| para continuar)",
+        "abertura salva",
+        "aberturas salvas",
+        "\\bfrota\\b",
+        "Elfo-GPT",
+        "Rudolfo-70B"
+      ],
+      "conceptStems": {
+        "blueprint": ["projet"],
+        "slot": ["nich"],
+        "disk": ["disco de ajuste", "disco"],
+        "letter": ["carta"],
+        "craft": ["monta"],
+        "prep": ["prepar"]
+      }
+    },
+    "fr": {
+      "label": "Français",
+      "bannedCozyPatterns": [
+        "lettres? de vœux",
+        "\\bcasiers?\\b",
+        "\\btuiles?\\b",
+        "\\bflottes?\\b",
+        "Lutin-GPT",
+        "Rodolphe-70B"
+      ],
+      "conceptStems": {
+        "blueprint": ["plan"],
+        "slot": ["case"],
+        "disk": ["disque de réglage", "disque"],
+        "letter": ["lettre"],
+        "craft": ["fabri"],
+        "prep": ["prépar"]
+      }
+    },
+    "de": {
+      "label": "Deutsch",
+      "bannedCozyPatterns": [
+        "kachel",
+        "gussform",
+        "brief-sturm",
+        "spielzeug-bauplan",
+        "werkstatt-aufbau",
+        "\\bflotte\\b"
+      ],
+      "conceptStems": {
+        "blueprint": ["bauplan", "bauplän"],
+        "slot": ["fach", "fächer"],
+        "disk": ["einrichtungsdisk", "disk"],
+        "letter": ["wunschzettel"],
+        "craft": ["fertig"],
+        "prep": ["vorbereit"]
+      }
+    }
+  }
+}

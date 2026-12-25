@@ -2,6 +2,7 @@
  * Persistent North Pole Playstyle Awards & Trophy Case (localStorage).
  * Ported directly from `game/awards.py`.
  */
+import { tm } from '../i18n';
 import * as glossary from './glossary';
 import type { NorthPoleSeason } from './season';
 import type { SiteKey } from './types';
@@ -121,13 +122,13 @@ export const AWARD_BY_ID: Record<string, AwardDef> = Object.fromEntries(AWARDS.m
 export function awardTitle(awardId: string): string {
   const a = AWARD_BY_ID[awardId];
   if (!a) return awardId;
-  return glossary.isTechnical() ? a.tech_name : a.cozy_name;
+  return tm(glossary.isTechnical(), `awards.${a.id}_name`, `awards.${a.id}_techName`);
 }
 
 export function awardHint(awardId: string): string {
   const a = AWARD_BY_ID[awardId];
   if (!a) return '';
-  return glossary.isTechnical() ? a.tech_hint : a.cozy_hint;
+  return tm(glossary.isTechnical(), `awards.${a.id}_hint`, `awards.${a.id}_techHint`);
 }
 
 export function evaluateSeason(season: NorthPoleSeason): string[] {

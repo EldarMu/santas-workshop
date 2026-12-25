@@ -46,8 +46,8 @@ export interface LeaderboardEntry {
 export function detectArchitecture(sim: Simulation): string {
   const roles = new Set(Object.values(sim.groups).map((g) => g.role));
   if (Array.from(roles).some((r) => r.startsWith('moe_'))) return 'Kringle-MoE Specialists';
-  if (roles.has('prefill')) return 'Prepare -> Make Pool';
-  if (Object.values(sim.groups).some((g) => g.members.length > 1)) return 'Linked Press Line';
+  if (roles.has('prefill')) return 'Prep -> Craft Pool';
+  if (Object.values(sim.groups).some((g) => g.members.length > 1)) return 'Linked Line';
   return 'Independent Presses';
 }
 

@@ -31,7 +31,7 @@ html, body {
   overflow: hidden;
   background: #182d3a;
   color: var(--cream);
-  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-family: "Segoe UI", system-ui, -apple-system, "PingFang SC", "Hiragino Sans", "Noto Sans CJK SC", "Microsoft YaHei", "Malgun Gothic", sans-serif;
 }
 
 #game-canvas {
@@ -336,6 +336,30 @@ html, body {
 .dd-btn.warm { background: #26483e; color: var(--gold-bright); }
 .dd-btn.sel { background: #2f604b; color: var(--gold-bright); border-color: var(--gold-bright); }
 .dd-sep { height: 1px; background: rgba(213, 171, 95, 0.3); margin: 2px 0; }
+.dd-select {
+  appearance: auto;
+  background-color: #173a34;
+  color: var(--gold-bright);
+}
+.lang-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  flex: 1;
+}
+.lang-pill {
+  height: 27px;
+  padding: 0 9px;
+  font-size: 11.5px;
+  border-radius: 7px;
+}
+.lang-select {
+  height: 34px;
+  padding: 0 10px;
+  font-size: 12px;
+  background-color: #173a34;
+  color: var(--gold-bright);
+}
 
 /* Alerts & Toasts */
 #alert-bar {
