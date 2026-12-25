@@ -783,7 +783,7 @@ export class Press {
       stampCounts[key] = idx + 1;
       this.dummy.position.set(x, y, z);
       this.dummy.rotation.set(0, 0, 0);
-      this.dummy.scale.set(sc, sc * 2.2, sc);
+      this.dummy.scale.set(sc, sc * 1.65, sc);
       this.dummy.updateMatrix();
       sm.setMatrixAt(idx, this.dummy.matrix);
       this.tmpColor.copy(makeColor(colName));
@@ -894,22 +894,28 @@ export class Press {
         this.dummy.updateMatrix();
         this.tag2Inst.setMatrixAt(i, this.dummy.matrix);
 
-        // 3D Impressed emblems (weights / workspace) & crisp high-contrast wish symbols (KV pages)!
+        // 3D Impressed emblems (weights / workspace) & warm handcrafted wish symbols (KV pages)!
         if (weight) {
           if (tileExpert !== null) {
-            pushStamp(`wish${tileExpert % 4}`, tp.x, 0.120, tp.z + 0.012, 0.068, exCols[tileExpert % 4]);
+            pushStamp(`wish${tileExpert % 4}`, tp.x - 0.024, 0.121, tp.z + 0.010, 0.062, exCols[tileExpert % 4]);
           } else {
-            pushStamp(g.model, tp.x, 0.120, tp.z + 0.012, 0.066, 'wood_dark');
+            pushStamp(g.model, tp.x - 0.024, 0.121, tp.z + 0.010, 0.062, 'wood_dark');
           }
         } else if (workspace) {
-          pushStamp('workspace', tp.x, 0.120, tp.z + 0.012, 0.060, 'gold');
+          pushStamp('workspace', tp.x - 0.024, 0.121, tp.z + 0.010, 0.056, 'gold');
         } else if (page && page.values && page.values.length > 0) {
           const vals = page.values;
-          const sc = vals.length === 1 ? 0.072 : 0.054;
-          const stampCol = kind === 'FREE' || kind === 'RESERVED_KV' ? 'wood_dark' : 'cream';
+          const sc = vals.length === 1 ? 0.062 : 0.048;
+          const baseShift = vals.length === 1 ? -0.032 : -0.016;
+          const stampCol =
+            kind === 'IDLE_PREFIX'
+              ? '#c49c5a'
+              : kind === 'LIVE_KV'
+                ? '#6a3624'
+                : 'wood_dark';
           for (let j = 0; j < vals.length; j++) {
-            const ox = (j - (vals.length - 1) * 0.5) * 0.135;
-            pushStamp(`wish${((vals[j] % 4) + 4) % 4}`, tp.x + ox, 0.120, tp.z + 0.010, sc, stampCol);
+            const ox = baseShift + (j - (vals.length - 1) * 0.5) * 0.125;
+            pushStamp(`wish${((vals[j] % 4) + 4) % 4}`, tp.x + ox, 0.121, tp.z + 0.008, sc, stampCol);
           }
         }
       }
