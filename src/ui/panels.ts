@@ -34,6 +34,7 @@ export interface UIHost {
   activeSite: SiteKey | 'santa' | 'village';
   selectedDifficulty: DifficultyKey;
   hasSavedCampaign(): boolean;
+  isInGame(): boolean;
   workshopName(): string;
   setWorkshopName(name: string): void;
   setDifficulty(diff: DifficultyKey): void;
@@ -223,8 +224,13 @@ export class WorkshopUI {
     else if (kind === 'guide') this.guideReturn = null;
     if (kind === 'assign') {
       const owned = this.sim.gpus.filter((g) => g.status !== 'EMPTY').map((g) => g.id);
-      if (owned.length > 0 && Array.from(this.selectedRooms).every((r) => !owned.includes(r))) {
-        this.selectedRooms = new Set(owned);
+      const valid = Array.from(this.selectedRooms).filter((r) => owned.includes(r));
+      this.selectedRooms = new Set(valid);
+      if (this.selectedRooms.size === 0 && owned.length === 1) {
+        this.selectedRooms.add(owned[0]);
+        this.syncAssignFromRoom(owned[0]);
+      } else if (this.selectedRooms.size > 0) {
+        this.syncAssignFromRoom(valid[0]);
       }
     }
     this.render();
@@ -330,6 +336,7 @@ export class WorkshopUI {
   private renderStartModal(): void {
     const tech = glossary.isTechnical();
     const curLang = getLanguage();
+    const inGame = this.host.isInGame();
     const hasSave = this.host.hasSavedCampaign();
     const diff = this.host.selectedDifficulty;
     const name = this.host.workshopName();
@@ -346,97 +353,175 @@ export class WorkshopUI {
       count: gpusN,
     });
 
-    this.modalBox.style.width = 'min(660px, 94vw)';
-    this.modalBox.innerHTML = `
-      <div class="modal-hero" style="justify-content:space-between;text-align:center">
-        ${iconHtml('hud_trophy')}
-        <div style="flex:1">
-          <h2 style="color:var(--gold-bright);letter-spacing:0.04em">${esc(t('meta.gameTitle').toUpperCase())}</h2>
-          <div class="sub" style="color:var(--cream)">${esc(t('meta.gameSubtitle').toUpperCase())}</div>
+    if (inGame) {
+      this.modalBox.style.width = 'min(540px, 94vw)';
+      this.modalBox.innerHTML = `
+        <div class="modal-hero" style="justify-content:space-between;text-align:left;gap:10px">
+          ${iconHtml('hud_trophy')}
+          <div style="flex:1;min-width:0">
+            <h2 style="color:var(--gold-bright);letter-spacing:0.03em">${esc(name.toUpperCase())}</h2>
+            <div class="sub" style="color:var(--cream)">${esc(saveSub)}</div>
+          </div>
+          <button id="btn-close-x" class="insp-close" title="${esc(t('start.close'))}" aria-label="${esc(t('start.close'))}">×</button>
         </div>
-        ${iconHtml('topo_moe')}
-      </div>
-      <div class="modal-body">
-        <div class="card-desc" style="text-align:center;color:#d0e0cf;font-size:13px">${esc(rivalSub)}</div>
+        <div class="modal-body">
+          <button id="btn-close-start" class="vbtn sel" style="height:48px;width:100%;font-size:15px;font-weight:700;color:var(--gold-bright)">
+            ${esc(t('start.close'))}
+          </button>
 
-        <div class="card">
-          <div class="card-row" style="gap:8px;align-items:flex-start;flex-wrap:wrap">
-            <span class="section-label" style="margin:4px 0 0;white-space:nowrap">${esc(t('start.languageLabel'))}</span>
-            <div class="lang-pills">
-              ${LANGUAGES.map(
-                (l) =>
-                  `<button class="vbtn lang-pill ${curLang === l.code ? 'sel' : ''}" data-lang="${l.code}">${esc(l.nativeName)}</button>`,
-              ).join('')}
+          <div class="btn-row">
+            <button id="btn-save-now" class="vbtn sel" style="height:42px;font-size:13.5px">${esc(t('start.saveNow'))}</button>
+            <button id="btn-open-guide" class="vbtn gold-txt" style="height:42px;font-size:13.5px">${esc(t('start.quickGuide'))}</button>
+            <button id="btn-open-lb" class="vbtn gold-txt" style="height:42px;font-size:13.5px">${esc(t('start.hallOfFame'))}</button>
+          </div>
+
+          <div class="card">
+            <div class="card-row" style="gap:10px;flex-wrap:wrap">
+              <span style="font-size:12.5px;color:var(--cream);font-weight:600">${esc(t('start.musicLabel', { track: audio.track }))}</span>
+              <div style="display:flex;align-items:center;gap:8px">
+                <button id="btn-start-mute" class="vbtn" style="height:28px;padding:0 8px">${audio.muted ? '🔇' : '🔊'}</button>
+                <input id="inp-start-vol" type="range" min="0" max="50" value="${audio.muted ? 0 : Math.round(audio.volume * 100)}" style="width:110px;accent-color:var(--gold)" />
+                <span id="lbl-start-vol" style="font-size:12px;color:${audio.muted ? '#9cb3a3' : 'var(--gold-bright)'};min-width:44px;text-align:right">${audio.muted ? esc(t('start.muted')) : `${audio.percent}${t('units.pct')}`}</span>
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="card">
-          <div class="card-row" style="gap:8px">
-            <span class="section-label" style="margin:0;white-space:nowrap">${esc(t('start.workshopNameLabel'))}</span>
-            <input id="inp-workshop-name" class="text-input" maxlength="24" value="${esc(name)}" placeholder="${esc(t('start.workshopPlaceholder'))}" style="flex:1;padding:6px 10px" />
-            <button id="btn-apply-name" class="vbtn gold-txt">${esc(t('start.apply'))}</button>
+          <div class="card pause-secondary">
+            <div class="card-row" style="gap:8px">
+              <span class="section-label" style="margin:0;white-space:nowrap">${esc(t('start.languageLabel'))}</span>
+              <select id="sel-pause-lang" class="vbtn lang-select" style="flex:1" aria-label="${esc(t('start.languageLabel'))}">
+                ${LANGUAGES.map(
+                  (l) => `<option value="${l.code}" ${curLang === l.code ? 'selected' : ''}>${esc(l.nativeName)}</option>`,
+                ).join('')}
+              </select>
+            </div>
+            <div class="card-row" style="gap:8px">
+              <span class="section-label" style="margin:0;white-space:nowrap">${esc(t('start.workshopNameLabel'))}</span>
+              <input id="inp-workshop-name" class="text-input" maxlength="24" value="${esc(name)}" placeholder="${esc(t('start.workshopPlaceholder'))}" style="flex:1;padding:6px 10px" />
+              <button id="btn-apply-name" class="vbtn gold-txt">${esc(t('start.apply'))}</button>
+            </div>
+            <div class="btn-row">
+              <button id="btn-export-save" class="vbtn" style="height:30px;font-size:11.5px">${esc(t('start.exportSave'))}</button>
+              <button id="btn-import-save" class="vbtn" style="height:30px;font-size:11.5px">${esc(t('start.importSave'))}</button>
+            </div>
           </div>
-        </div>
 
-        ${
-          hasSave
-            ? `<button id="btn-resume" class="vbtn sel" style="height:56px;width:100%;justify-content:flex-start;padding:0 16px;gap:14px">
-                ${iconHtml('hud_calendar')}
-                <div style="text-align:left">
-                  <div style="font-size:14.5px;font-weight:700;color:var(--gold-bright)">${esc(t('start.continueTitle'))}</div>
-                  <div style="font-size:11.5px;color:var(--cream);font-weight:400">${esc(saveSub)}</div>
+          <details class="pause-danger">
+            <summary class="pause-danger-summary">${esc(t('start.startFresh', { diff: DIFFICULTIES[diff].name.toUpperCase() }))}</summary>
+            <div class="pause-danger-body">
+              <div class="card-row" style="gap:8px">
+                <span class="section-label" style="margin:0;white-space:nowrap">${esc(t('start.difficultyLabel'))}</span>
+                <div class="btn-row" style="flex:1">
+                  ${(['easy', 'medium', 'hard'] as DifficultyKey[])
+                    .map(
+                      (d) =>
+                        `<button class="vbtn ${diff === d ? 'sel' : ''}" data-diff="${d}">${esc(DIFFICULTIES[d].name)}</button>`,
+                    )
+                    .join('')}
                 </div>
-              </button>`
-            : ''
-        }
+              </div>
+              <button id="btn-new-run" class="vbtn red-btn" style="height:auto;min-height:48px;width:100%;justify-content:flex-start;padding:8px 14px;gap:12px">
+                ${iconHtml('hw_A100')}
+                <div style="text-align:left">
+                  <div style="font-size:13.5px;font-weight:700;color:var(--cream)">${esc(t('start.startFresh', { diff: DIFFICULTIES[diff].name.toUpperCase() }))}</div>
+                  <div style="font-size:11px;color:var(--gold-bright);font-weight:400">${esc(DIFFICULTIES[diff].desc)}</div>
+                </div>
+              </button>
+            </div>
+          </details>
+        </div>
+      `;
+    } else {
+      this.modalBox.style.width = 'min(660px, 94vw)';
+      this.modalBox.innerHTML = `
+        <div class="modal-hero" style="justify-content:space-between;text-align:center">
+          ${iconHtml('hud_trophy')}
+          <div style="flex:1">
+            <h2 style="color:var(--gold-bright);letter-spacing:0.04em">${esc(t('meta.gameTitle').toUpperCase())}</h2>
+            <div class="sub" style="color:var(--cream)">${esc(t('meta.gameSubtitle').toUpperCase())}</div>
+          </div>
+          ${iconHtml('topo_moe')}
+        </div>
+        <div class="modal-body">
+          <div class="card-desc" style="text-align:center;color:#d0e0cf;font-size:13px">${esc(rivalSub)}</div>
 
-        <div class="card">
-          <div class="card-row" style="gap:8px">
-            <span class="section-label" style="margin:0;white-space:nowrap">${esc(t('start.difficultyLabel'))}</span>
-            <div class="btn-row" style="flex:1">
-              ${(['easy', 'medium', 'hard'] as DifficultyKey[])
-                .map(
-                  (d) =>
-                    `<button class="vbtn ${diff === d ? 'sel' : ''}" data-diff="${d}">${esc(DIFFICULTIES[d].name)}</button>`,
-                )
-                .join('')}
+          ${
+            hasSave
+              ? `<button id="btn-resume" class="vbtn sel" style="height:56px;width:100%;justify-content:flex-start;padding:0 16px;gap:14px">
+                  ${iconHtml('hud_calendar')}
+                  <div style="text-align:left">
+                    <div style="font-size:14.5px;font-weight:700;color:var(--gold-bright)">${esc(t('start.continueTitle'))}</div>
+                    <div style="font-size:11.5px;color:var(--cream);font-weight:400">${esc(saveSub)}</div>
+                  </div>
+                </button>`
+              : ''
+          }
+
+          <div class="card">
+            <div class="card-row" style="gap:8px">
+              <span class="section-label" style="margin:0;white-space:nowrap">${esc(t('start.difficultyLabel'))}</span>
+              <div class="btn-row" style="flex:1">
+                ${(['easy', 'medium', 'hard'] as DifficultyKey[])
+                  .map(
+                    (d) =>
+                      `<button class="vbtn ${diff === d ? 'sel' : ''}" data-diff="${d}">${esc(DIFFICULTIES[d].name)}</button>`,
+                  )
+                  .join('')}
+              </div>
             </div>
           </div>
-        </div>
 
-        <button id="btn-new-run" class="vbtn red-btn" style="height:auto;min-height:56px;width:100%;justify-content:flex-start;padding:8px 16px;gap:14px">
-          ${iconHtml('hw_A100')}
-          <div style="text-align:left">
-            <div style="font-size:14px;font-weight:700;color:var(--cream)">${esc(t('start.startFresh', { diff: DIFFICULTIES[diff].name.toUpperCase() }))}</div>
-            <div style="font-size:11.5px;color:var(--gold-bright);font-weight:400">${esc(DIFFICULTIES[diff].desc)}</div>
+          <button id="btn-new-run" class="vbtn ${hasSave ? 'red-btn' : 'sel'}" style="height:auto;min-height:56px;width:100%;justify-content:flex-start;padding:8px 16px;gap:14px">
+            ${iconHtml('hw_A100')}
+            <div style="text-align:left">
+              <div style="font-size:14px;font-weight:700;color:${hasSave ? 'var(--cream)' : 'var(--gold-bright)'}">${esc(t('start.startFresh', { diff: DIFFICULTIES[diff].name.toUpperCase() }))}</div>
+              <div style="font-size:11.5px;color:${hasSave ? 'var(--gold-bright)' : 'var(--cream)'};font-weight:400">${esc(DIFFICULTIES[diff].desc)}</div>
+            </div>
+          </button>
+
+          <div class="btn-row">
+            <button id="btn-open-guide" class="vbtn gold-txt">${esc(hasSave ? t('start.quickGuide') : t('start.howToPlay'))}</button>
+            <button id="btn-open-lb" class="vbtn gold-txt">${esc(hasSave ? t('start.hallOfFame') : t('start.hallOfFameAwards'))}</button>
           </div>
-        </button>
 
-        <div class="card">
-          <div class="card-row" style="gap:10px">
-            <span style="font-size:12.5px;color:var(--cream);font-weight:600">${esc(t('start.musicLabel', { track: audio.track }))}</span>
-            <div style="display:flex;align-items:center;gap:8px">
-              <button id="btn-start-mute" class="vbtn" style="height:28px;padding:0 8px">${audio.muted ? '🔇' : '🔊'}</button>
-              <input id="inp-start-vol" type="range" min="0" max="50" value="${audio.muted ? 0 : Math.round(audio.volume * 100)}" style="width:110px;accent-color:var(--gold)" />
-              <span id="lbl-start-vol" style="font-size:12px;color:${audio.muted ? '#9cb3a3' : 'var(--gold-bright)'};min-width:44px;text-align:right">${audio.muted ? esc(t('start.muted')) : `${audio.percent}${t('units.pct')}`}</span>
+          <div class="card">
+            <div class="card-row" style="gap:8px;align-items:flex-start;flex-wrap:wrap">
+              <span class="section-label" style="margin:4px 0 0;white-space:nowrap">${esc(t('start.languageLabel'))}</span>
+              <div class="lang-pills">
+                ${LANGUAGES.map(
+                  (l) =>
+                    `<button class="vbtn lang-pill ${curLang === l.code ? 'sel' : ''}" data-lang="${l.code}">${esc(l.nativeName)}</button>`,
+                ).join('')}
+              </div>
             </div>
           </div>
-        </div>
 
-        <div class="btn-row">
-          <button id="btn-open-guide" class="vbtn gold-txt">${esc(hasSave ? t('start.quickGuide') : t('start.howToPlay'))}</button>
-          ${hasSave ? `<button id="btn-save-now" class="vbtn sel">${esc(t('start.saveNow'))}</button>` : ''}
-          <button id="btn-open-lb" class="vbtn gold-txt">${esc(hasSave ? t('start.hallOfFame') : t('start.hallOfFameAwards'))}</button>
-          ${hasSave ? `<button id="btn-close-start" class="vbtn">${esc(t('start.close'))}</button>` : ''}
-        </div>
+          <div class="card">
+            <div class="card-row" style="gap:8px">
+              <span class="section-label" style="margin:0;white-space:nowrap">${esc(t('start.workshopNameLabel'))}</span>
+              <input id="inp-workshop-name" class="text-input" maxlength="24" value="${esc(name)}" placeholder="${esc(t('start.workshopPlaceholder'))}" style="flex:1;padding:6px 10px" />
+              <button id="btn-apply-name" class="vbtn gold-txt">${esc(t('start.apply'))}</button>
+            </div>
+          </div>
 
-        <div class="btn-row">
-          <button id="btn-export-save" class="vbtn" style="height:28px;font-size:11.5px">${esc(t('start.exportSave'))}</button>
-          <button id="btn-import-save" class="vbtn" style="height:28px;font-size:11.5px">${esc(t('start.importSave'))}</button>
+          <div class="card">
+            <div class="card-row" style="gap:10px;flex-wrap:wrap">
+              <span style="font-size:12.5px;color:var(--cream);font-weight:600">${esc(t('start.musicLabel', { track: audio.track }))}</span>
+              <div style="display:flex;align-items:center;gap:8px">
+                <button id="btn-start-mute" class="vbtn" style="height:28px;padding:0 8px">${audio.muted ? '🔇' : '🔊'}</button>
+                <input id="inp-start-vol" type="range" min="0" max="50" value="${audio.muted ? 0 : Math.round(audio.volume * 100)}" style="width:110px;accent-color:var(--gold)" />
+                <span id="lbl-start-vol" style="font-size:12px;color:${audio.muted ? '#9cb3a3' : 'var(--gold-bright)'};min-width:44px;text-align:right">${audio.muted ? esc(t('start.muted')) : `${audio.percent}${t('units.pct')}`}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button id="btn-export-save" class="vbtn" style="height:28px;font-size:11.5px">${esc(t('start.exportSave'))}</button>
+            <button id="btn-import-save" class="vbtn" style="height:28px;font-size:11.5px">${esc(t('start.importSave'))}</button>
+          </div>
         </div>
-      </div>
-    `;
+      `;
+    }
 
     const nameInp = this.modalBox.querySelector('#inp-workshop-name') as HTMLInputElement;
     const commitName = () => this.host.setWorkshopName(nameInp.value);
@@ -454,6 +539,11 @@ export class WorkshopUI {
         this.host.setLanguage(btn.dataset.lang as LocaleCode);
       });
     });
+    this.modalBox.querySelector('#sel-pause-lang')?.addEventListener('change', (e) => {
+      this.host.playClick();
+      commitName();
+      this.host.setLanguage((e.target as HTMLSelectElement).value as LocaleCode);
+    });
 
     this.modalBox.querySelectorAll<HTMLButtonElement>('[data-diff]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -461,6 +551,8 @@ export class WorkshopUI {
         commitName();
         this.host.setDifficulty(btn.dataset.diff as DifficultyKey);
         this.renderStartModal();
+        const det = this.modalBox.querySelector('details.pause-danger') as HTMLDetailsElement | null;
+        if (det) det.open = true;
       });
     });
 
@@ -501,11 +593,13 @@ export class WorkshopUI {
       this.lbReturn = 'start';
       this.open('leaderboard');
     });
-    this.modalBox.querySelector('#btn-close-start')?.addEventListener('click', () => {
+    const closePause = () => {
       this.host.playClick();
       commitName();
       this.close();
-    });
+    };
+    this.modalBox.querySelector('#btn-close-start')?.addEventListener('click', closePause);
+    this.modalBox.querySelector('#btn-close-x')?.addEventListener('click', closePause);
     this.modalBox.querySelector('#btn-export-save')!.addEventListener('click', () => {
       this.host.playClick();
       this.host.exportSaveJson();
@@ -1522,6 +1616,39 @@ export class WorkshopUI {
     });
   }
 
+  private syncAssignFromRoom(gpuId: number): void {
+    const s = this.sim;
+    const gpu = s.gpus[gpuId];
+    if (!gpu || gpu.status === 'EMPTY') return;
+    const g = s.groups[gpu.group];
+    if (!g) return;
+    this.selectedModel = g.model;
+    this.selectedPrecision = g.precision;
+    if (g.role === 'prefill' || g.role === 'decode') {
+      this.selectedMode = 'pd';
+      const pCount = Object.values(s.groups).filter((q) => q.role === 'prefill').length;
+      this.selectedPrefillCount = Math.max(1, pCount);
+      this.selectedExtraExperts = [];
+    } else if (g.role === 'moe_dual' || g.role === 'moe_main' || g.role === 'moe_expert') {
+      this.selectedMode = g.role === 'moe_dual' ? 'moe_dual' : 'moe_sat';
+      const counts = [0, 0, 0, 0];
+      for (const q of Object.values(s.groups)) {
+        if (q.moe_unit && q.moe_unit === g.moe_unit && q.experts) {
+          for (const eid of q.experts) {
+            if (eid >= 0 && eid < 4) counts[eid] += 1;
+          }
+        }
+      }
+      this.selectedExtraExperts = [0, 1, 2, 3].filter((eid) => counts[eid] > 1);
+    } else if (g.members.length > 1) {
+      this.selectedMode = 'tensor';
+      this.selectedExtraExperts = [];
+    } else {
+      this.selectedMode = 'replicas';
+      this.selectedExtraExperts = [];
+    }
+  }
+
   private renderAssignPanel(): void {
     const s = this.sim;
     const tech = glossary.isTechnical();
@@ -1737,8 +1864,13 @@ export class WorkshopUI {
       b.addEventListener('click', () => {
         this.host.playClick();
         const r = Number(b.dataset.room);
-        if (this.selectedRooms.has(r)) this.selectedRooms.delete(r);
-        else this.selectedRooms.add(r);
+        if (this.selectedRooms.has(r)) {
+          this.selectedRooms.delete(r);
+        } else {
+          const wasEmpty = this.selectedRooms.size === 0;
+          this.selectedRooms.add(r);
+          if (wasEmpty) this.syncAssignFromRoom(r);
+        }
         this.render(true);
       });
     });
@@ -1804,6 +1936,7 @@ export class WorkshopUI {
           extra_experts: this.selectedExtraExperts.length > 0 ? this.selectedExtraExperts : null,
         })
       ) {
+        this.selectedRooms.clear();
         this.close();
       }
     });

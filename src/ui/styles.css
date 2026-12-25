@@ -663,10 +663,13 @@ html, body {
   box-shadow: var(--shadow);
   padding: 0;
 }
+.cam-btn:active,
+.cam-btn.sel {
+  border-color: var(--gold-bright);
+  background: linear-gradient(180deg, #2e6d5f, #1d4d43);
+}
 .cam-btn:active {
   transform: scale(0.94);
-  border-color: var(--gold-bright);
-  background: #2a6358;
 }
 
 /* Room Switcher & Interactive Cabinet Slot Grid inside Press Inspector */
@@ -1320,19 +1323,42 @@ html.touch-ui .slot-cell {
   font-size: 11px;
 }
 
-/* Direct HUD Fullscreen Button (shown only on compact/touch when Fullscreen API is supported) */
-.hud-fs-btn {
-  display: none;
-  min-width: 32px;
-  padding: 0 7px !important;
-  font-size: 14px !important;
-  line-height: 1;
+/* Pause Menu secondary & danger-zone styling */
+.pause-secondary {
+  gap: 8px;
 }
-html.compact-hud .hud-fs-btn:not(.hidden),
-html.touch-ui .hud-fs-btn:not(.hidden) {
-  display: inline-flex;
+.pause-danger {
+  border: 1px solid rgba(196, 86, 74, 0.45);
+  border-radius: 10px;
+  background: rgba(58, 22, 22, 0.35);
+  padding: 6px 10px;
+}
+.pause-danger-summary {
+  cursor: pointer;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f0b5a8;
+  list-style: none;
+  display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  padding: 2px 0;
+}
+.pause-danger-summary::after {
+  content: '▾';
+  font-size: 12px;
+  opacity: 0.8;
+}
+.pause-danger[open] .pause-danger-summary::after {
+  content: '▴';
+}
+.pause-danger-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(196, 86, 74, 0.28);
 }
 
 /* Responsive Modals on Mobile & Short Landscape Phones */
@@ -1400,6 +1426,16 @@ html.compact-hud .award-grid {
     width: 22px;
     height: 22px;
   }
+  html.compact-hud #camera-rail {
+    gap: 4px;
+    bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  html.compact-hud .cam-btn {
+    width: 35px;
+    height: 35px;
+    font-size: 16px;
+    border-radius: 10px;
+  }
   html.compact-hud #inspector-panel {
     top: 42px;
     bottom: max(4px, env(safe-area-inset-bottom));
@@ -1448,12 +1484,6 @@ html.compact-hud .award-grid {
     min-width: 28px;
     padding: 0 5px;
     font-size: 11px;
-  }
-  html.compact-hud .hud-fs-btn {
-    min-width: 28px;
-    width: 28px;
-    padding: 0 !important;
-    font-size: 13px !important;
   }
   html.compact-hud #btn-menu {
     padding: 0 7px;

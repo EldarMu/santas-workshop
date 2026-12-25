@@ -108,6 +108,7 @@ class WorkshopWebApp implements UIHost {
   private activeInputMode: 'auto' | 'touch' | 'mouse' = TOUCH_SIM_PARAM ? 'touch' : 'auto';
   private lastPointerWasTouch = TOUCH_SIM_PARAM;
   private portraitDismissed = false;
+  private inGame = false;
   private touchTooltipUntil = 0;
   private autoPausedByHidden = false;
 
@@ -265,6 +266,10 @@ class WorkshopWebApp implements UIHost {
     }
   }
 
+  isInGame(): boolean {
+    return this.inGame;
+  }
+
   workshopName(): string {
     return glossary.getWorkshopName();
   }
@@ -301,6 +306,7 @@ class WorkshopWebApp implements UIHost {
   }
 
   startFreshCampaign(startRunning: boolean, showGuide = false): void {
+    this.inGame = true;
     const sim = new Simulation({ seed: 241226, physical_visits: true });
     sim.manual_rollout = true;
     this.season = new NorthPoleSeason(sim, null, 60, null, this.selectedDifficulty);
@@ -321,6 +327,7 @@ class WorkshopWebApp implements UIHost {
   }
 
   resumeSavedCampaign(): void {
+    this.inGame = true;
     this.ui.close();
     this.speed = 1;
     this.lastNonZeroSpeed = 1;
@@ -329,6 +336,7 @@ class WorkshopWebApp implements UIHost {
   }
 
   continueSandbox(): void {
+    this.inGame = true;
     this.ui.close();
     this.speed = 1;
     this.lastNonZeroSpeed = 1;
@@ -337,7 +345,10 @@ class WorkshopWebApp implements UIHost {
 
   setSpeed(speed: number): void {
     this.speed = speed;
-    if (speed > 0) this.lastNonZeroSpeed = speed;
+    if (speed > 0) {
+      this.inGame = true;
+      this.lastNonZeroSpeed = speed;
+    }
     this.audio.unlock();
     this.updateHud();
   }
@@ -694,7 +705,7 @@ class WorkshopWebApp implements UIHost {
     });
 
     const fsBtn = document.getElementById('btn-fullscreen');
-    const hudFsBtn = document.getElementById('btn-hud-fullscreen');
+    const camFsBtn = document.getElementById('btn-cam-fullscreen');
     const docAny = document as Document & {
       webkitFullscreenEnabled?: boolean;
       webkitFullscreenElement?: Element | null;
@@ -723,9 +734,9 @@ class WorkshopWebApp implements UIHost {
         fsBtn.classList.remove('hidden');
         fsBtn.addEventListener('click', toggleFullscreen);
       }
-      if (hudFsBtn) {
-        hudFsBtn.classList.remove('hidden');
-        hudFsBtn.addEventListener('click', toggleFullscreen);
+      if (camFsBtn) {
+        camFsBtn.classList.remove('hidden');
+        camFsBtn.addEventListener('click', toggleFullscreen);
       }
       this.syncFullscreenBtn();
       document.addEventListener('fullscreenchange', () => this.syncFullscreenBtn());
@@ -967,12 +978,12 @@ class WorkshopWebApp implements UIHost {
       fsBtn.textContent = lbl;
       fsBtn.classList.toggle('sel', isFs);
     }
-    const hudFsBtn = document.getElementById('btn-hud-fullscreen');
-    if (hudFsBtn) {
-      hudFsBtn.textContent = isFs ? '✕' : '⛶';
-      hudFsBtn.title = lbl;
-      hudFsBtn.setAttribute('aria-label', lbl);
-      hudFsBtn.classList.toggle('sel', isFs);
+    const camFsBtn = document.getElementById('btn-cam-fullscreen');
+    if (camFsBtn) {
+      camFsBtn.textContent = isFs ? '✕' : '⛶';
+      camFsBtn.title = lbl;
+      camFsBtn.setAttribute('aria-label', lbl);
+      camFsBtn.classList.toggle('sel', isFs);
     }
   }
 
