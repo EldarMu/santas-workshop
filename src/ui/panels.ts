@@ -2037,23 +2037,23 @@ export class WorkshopUI {
       const plotH = canvas.height - padT - padB;
       const maxV = unit === pctUnit ? 100 : Math.max(1, ...series, 1);
 
-      ctx.strokeStyle = 'rgba(213, 171, 95, 0.24)';
-      ctx.lineWidth = 1;
-      ctx.fillStyle = '#c5d8c5';
-      ctx.font = '600 10px "Segoe UI", "PingFang SC", "Hiragino Sans", "Malgun Gothic", "Microsoft YaHei", sans-serif';
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'middle';
-      for (const frac of [0, 0.5, 1]) {
-        const y = padT + (1 - frac) * plotH;
-        ctx.beginPath();
-        ctx.moveTo(padL, y);
-        ctx.lineTo(canvas.width - padR, y);
-        ctx.stroke();
-        const tick = frac * maxV;
-        const lbl = tick >= 100 ? Math.round(tick).toString() : tick.toFixed(unit === '' && maxV > 5 ? 0 : 1);
-        ctx.fillText(`${lbl}${unit}`, padL - 5, y);
-      }
       if (series.length > 1) {
+        ctx.strokeStyle = 'rgba(213, 171, 95, 0.24)';
+        ctx.lineWidth = 1;
+        ctx.fillStyle = '#c5d8c5';
+        ctx.font = '600 10px "Segoe UI", "PingFang SC", "Hiragino Sans", "Malgun Gothic", "Microsoft YaHei", sans-serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        for (const frac of [0, 0.5, 1]) {
+          const y = padT + (1 - frac) * plotH;
+          ctx.beginPath();
+          ctx.moveTo(padL, y);
+          ctx.lineTo(canvas.width - padR, y);
+          ctx.stroke();
+          const tick = frac * maxV;
+          const lbl = tick >= 100 ? Math.round(tick).toString() : tick.toFixed(unit === '' && maxV > 5 ? 0 : 1);
+          ctx.fillText(`${lbl}${unit}`, padL - 5, y);
+        }
         ctx.beginPath();
         for (let i = 0; i < series.length; i++) {
           const x = padL + (i / (series.length - 1)) * plotW;
@@ -2071,10 +2071,14 @@ export class WorkshopUI {
         ctx.fillStyle = color + '2a';
         ctx.fill();
       } else {
+        ctx.strokeStyle = 'rgba(213, 171, 95, 0.16)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(10.5, 10.5, canvas.width - 21, canvas.height - 21);
         ctx.fillStyle = '#9fb3a5';
         ctx.font = '12px "Segoe UI", "PingFang SC", "Hiragino Sans", "Malgun Gothic", "Microsoft YaHei", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(t('charts.collecting'), padL + plotW * 0.5, padT + plotH * 0.5);
+        ctx.textBaseline = 'middle';
+        ctx.fillText(t('charts.collecting'), canvas.width * 0.5, canvas.height * 0.5);
       }
     });
 

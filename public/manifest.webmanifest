@@ -1,0 +1,16 @@
+{
+  "name": "Santa's Workshop",
+  "short_name": "Santa's Workshop",
+  "description": "A cozy Victorian toy factory sim that quietly teaches LLM inference engineering intuitions.",
+  "start_url": "./",
+  "display": "fullscreen",
+  "background_color": "#0d211f",
+  "theme_color": "#0d211f",
+  "icons": [
+    {
+      "src": "./assets/icons/hud_trophy.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    }
+  ]
+}

@@ -221,14 +221,10 @@ class WorkshopWebApp implements UIHost {
     document.documentElement.classList.toggle('touch-ui', touchUi);
     document.documentElement.classList.toggle('compact-hud', compactHud);
 
-    // Portrait rotate guidance ONLY on tall portrait touch viewports (never on desktop mice or compact embeds!)
-    const isPortraitPhone = touchUi && h >= 500 && h > w * 1.05;
-    if (w > h * 1.05) {
-      this.portraitDismissed = false;
-    }
+    // Portrait play is first-class on mobile (especially inside mobile Chrome); never nag to rotate.
     const rotateEl = document.getElementById('rotate-overlay');
     if (rotateEl) {
-      rotateEl.classList.toggle('hidden', !(isPortraitPhone && !this.portraitDismissed));
+      rotateEl.classList.add('hidden');
     }
   }
 
@@ -698,18 +694,42 @@ class WorkshopWebApp implements UIHost {
     });
 
     const fsBtn = document.getElementById('btn-fullscreen');
-    if (fsBtn && document.fullscreenEnabled) {
-      fsBtn.classList.remove('hidden');
-      this.syncFullscreenBtn();
-      fsBtn.addEventListener('click', () => {
+    const hudFsBtn = document.getElementById('btn-hud-fullscreen');
+    const docAny = document as Document & {
+      webkitFullscreenEnabled?: boolean;
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+    const rootAny = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+    const fsSupported = Boolean(document.fullscreenEnabled || docAny.webkitFullscreenEnabled);
+    if (fsSupported) {
+      const toggleFullscreen = () => {
         this.playClick();
-        if (document.fullscreenElement) {
-          document.exitFullscreen().catch(() => {});
+        const isFs = Boolean(document.fullscreenElement || docAny.webkitFullscreenElement);
+        if (isFs) {
+          if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+          else docAny.webkitExitFullscreen?.();
+        } else if (rootAny.requestFullscreen) {
+          rootAny.requestFullscreen({ navigationUI: 'hide' } as FullscreenOptions).catch(() => {
+            rootAny.requestFullscreen?.().catch(() => {});
+          });
         } else {
-          document.documentElement.requestFullscreen?.().catch(() => {});
+          rootAny.webkitRequestFullscreen?.();
         }
-      });
+      };
+      if (fsBtn) {
+        fsBtn.classList.remove('hidden');
+        fsBtn.addEventListener('click', toggleFullscreen);
+      }
+      if (hudFsBtn) {
+        hudFsBtn.classList.remove('hidden');
+        hudFsBtn.addEventListener('click', toggleFullscreen);
+      }
+      this.syncFullscreenBtn();
       document.addEventListener('fullscreenchange', () => this.syncFullscreenBtn());
+      document.addEventListener('webkitfullscreenchange', () => this.syncFullscreenBtn());
     }
 
     document.getElementById('race-ribbon')!.addEventListener('click', () => {
@@ -939,10 +959,21 @@ class WorkshopWebApp implements UIHost {
   }
 
   private syncFullscreenBtn(): void {
+    const docAny = document as Document & { webkitFullscreenElement?: Element | null };
+    const isFs = Boolean(document.fullscreenElement || docAny.webkitFullscreenElement);
+    const lbl = isFs ? t('hud.fullscreenExit') : t('hud.fullscreenEnter');
     const fsBtn = document.getElementById('btn-fullscreen');
-    if (!fsBtn) return;
-    fsBtn.textContent = document.fullscreenElement ? t('hud.fullscreenExit') : t('hud.fullscreenEnter');
-    fsBtn.classList.toggle('sel', Boolean(document.fullscreenElement));
+    if (fsBtn) {
+      fsBtn.textContent = lbl;
+      fsBtn.classList.toggle('sel', isFs);
+    }
+    const hudFsBtn = document.getElementById('btn-hud-fullscreen');
+    if (hudFsBtn) {
+      hudFsBtn.textContent = isFs ? '✕' : '⛶';
+      hudFsBtn.title = lbl;
+      hudFsBtn.setAttribute('aria-label', lbl);
+      hudFsBtn.classList.toggle('sel', isFs);
+    }
   }
 
   private bindInput(): void {

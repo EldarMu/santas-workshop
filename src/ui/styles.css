@@ -1320,35 +1320,104 @@ html.touch-ui .slot-cell {
   font-size: 11px;
 }
 
-/* Responsive Modals on 390px-tall Landscape Phones */
+/* Direct HUD Fullscreen Button (shown only on compact/touch when Fullscreen API is supported) */
+.hud-fs-btn {
+  display: none;
+  min-width: 32px;
+  padding: 0 7px !important;
+  font-size: 14px !important;
+  line-height: 1;
+}
+html.compact-hud .hud-fs-btn:not(.hidden),
+html.touch-ui .hud-fs-btn:not(.hidden) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Responsive Modals on Mobile & Short Landscape Phones */
 html.compact-hud #modal-backdrop {
-  padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
 }
 html.compact-hud #modal-box {
-  max-height: calc(100dvh - 14px);
-  max-width: min(720px, calc(100dvw - 20px));
+  display: block;
+  max-height: calc(100dvh - 12px);
+  max-width: min(720px, calc(100dvw - 16px));
   border-radius: 14px;
-}
-html.compact-hud .modal-hero {
-  padding: 10px 14px 8px;
-}
-html.compact-hud .modal-hero h2 {
-  font-size: 16.5px;
-}
-html.compact-hud .modal-hero .sub {
-  font-size: 11px;
-}
-html.compact-hud .modal-body {
-  padding: 10px 14px 14px;
-  gap: 8px;
+  overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
+}
+html.compact-hud .modal-hero {
+  padding: 7px 12px 6px;
+  gap: 8px;
+}
+html.compact-hud .modal-hero img,
+html.compact-hud .modal-hero .ic {
+  width: 22px;
+  height: 22px;
+}
+html.compact-hud .modal-hero h2 {
+  font-size: 14.5px;
+  line-height: 1.15;
+}
+html.compact-hud .modal-hero .sub {
+  font-size: 10px;
+}
+html.compact-hud .modal-body {
+  overflow: visible;
+  padding: 8px 12px 12px;
+  gap: 7px;
+}
+html.compact-hud .lang-pill {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 7px;
+  font-size: 11px;
 }
 html.compact-hud .award-grid {
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
 }
 
-/* Graceful Portrait Fallback (when user taps "Play in Portrait anyway") */
+/* Extra-Slim Chrome when Mobile Browser Bars Squeeze Landscape Height */
+@media (orientation: landscape) and (max-height: 460px) {
+  html.compact-hud #hud-top {
+    height: 38px;
+  }
+  html.compact-hud .pill,
+  html.compact-hud .vbtn {
+    height: 28px;
+  }
+  html.compact-hud #quick-dock {
+    top: 44px;
+    gap: 5px;
+  }
+  html.compact-hud .dock-btn {
+    width: 38px;
+    height: 38px;
+  }
+  html.compact-hud .dock-btn img {
+    width: 22px;
+    height: 22px;
+  }
+  html.compact-hud #inspector-panel {
+    top: 42px;
+    bottom: max(4px, env(safe-area-inset-bottom));
+    width: min(390px, 56dvw);
+  }
+  html.compact-hud .insp-header {
+    padding: 5px 10px;
+  }
+  html.compact-hud .insp-body {
+    padding: 6px 10px 10px;
+    gap: 6px;
+  }
+  html.compact-hud .insp-footer {
+    padding: 6px 10px;
+  }
+}
+
+/* First-Class Portrait Mobile Layout */
 @media (orientation: portrait) and (max-width: 680px) {
   html.compact-hud #hud-top {
     padding: 0 max(6px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left));
@@ -1371,14 +1440,20 @@ html.compact-hud .award-grid {
     font-size: 12.5px;
   }
   html.compact-hud #btn-nav-toggle {
-    max-width: 88px;
+    max-width: 86px;
     padding: 0 6px;
     font-size: 11px;
   }
   html.compact-hud .compact-spd-btn {
-    min-width: 30px;
+    min-width: 28px;
     padding: 0 5px;
     font-size: 11px;
+  }
+  html.compact-hud .hud-fs-btn {
+    min-width: 28px;
+    width: 28px;
+    padding: 0 !important;
+    font-size: 13px !important;
   }
   html.compact-hud #btn-menu {
     padding: 0 7px;
@@ -1393,6 +1468,9 @@ html.compact-hud .award-grid {
     left: 50%;
     transform: translateX(-50%);
     flex-direction: row;
+  }
+  html.inspector-open.compact-hud #quick-dock {
+    display: none;
   }
   html.compact-hud #alert-bar {
     left: max(8px, env(safe-area-inset-left));
@@ -1413,7 +1491,7 @@ html.compact-hud .award-grid {
     bottom: max(6px, env(safe-area-inset-bottom));
     width: auto;
     max-width: none;
-    height: 54dvh;
+    height: 58dvh;
     border-radius: 16px 16px 12px 12px;
   }
 }
