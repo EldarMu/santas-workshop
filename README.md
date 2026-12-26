@@ -4,6 +4,7 @@
 [![9 Languages](https://img.shields.io/badge/Languages-9%20Locales-b8860b?style=for-the-badge)](./src/i18n/locales/)
 [![Touch & Desktop](https://img.shields.io/badge/Controls-Desktop%20%26%20Mobile%20Touch-1d4e4f?style=for-the-badge)](#controls--shortcuts)
 [![Stack](https://img.shields.io/badge/Built%20with-TypeScript%20%2B%20Three.js%20%2B%20WebGL2-3178c6?style=for-the-badge&logo=typescript&logoColor=white)](#under-the-hood-simulator--web-architecture)
+[![License: MIT](https://img.shields.io/badge/License-MIT-5c4d7d?style=for-the-badge)](./LICENSE)
 
 <p align="center">
   <a href="https://eldarmu.github.io/santas-workshop/">
