@@ -14,8 +14,6 @@ I started an inference engineering role in July, and my way of learning is makin
 
 You start with one tiny press and 90 in-game days (90 minutes) to out-engineer two live rival workshops running the exact same discrete-event simulator on identical traffic. By default, everything stays in cozy North Pole language so anyone can build intuition without hitting an acronym wall — and one toggle inside the **Guide** (`Real ML Terms: OFF / ON`) flips the entire UI, 3D signs, and wall charts straight into real serving terminology (`TTFT`, `TPOT`, `PagedAttention`, `Radix Prefix Caching`, `Chunked Prefill`, `TP`, `P/D Disaggregation`, `EP`, `EPLB`).
 
-> *If an inference engineer shows this game to their kid and says "this is what I do at work, I'm one of the research elves," I'd be pretty happy with the outcome.*
-
 ---
 
 ## Inside the Workshop
