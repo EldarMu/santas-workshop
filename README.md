@@ -6,11 +6,7 @@
 [![Stack](https://img.shields.io/badge/Built%20with-TypeScript%20%2B%20Three.js%20%2B%20WebGL2-3178c6?style=for-the-badge&logo=typescript&logoColor=white)](#under-the-hood-simulator--web-architecture)
 [![License: MIT](https://img.shields.io/badge/License-MIT-5c4d7d?style=for-the-badge)](./LICENSE)
 
-<p align="center">
-  <a href="https://eldarmu.github.io/santas-workshop/">
-    <img src="./docs/images/hero_workshop.jpg" alt="Santa’s Workshop — Live 3D LLM Inference Factory" width="100%" />
-  </a>
-</p>
+https://github.com/user-attachments/assets/0373eceb-1d7f-4adc-8f1d-f4fc8c49aa85
 
 **[Play in your browser → https://eldarmu.github.io/santas-workshop/](https://eldarmu.github.io/santas-workshop/)**
 
